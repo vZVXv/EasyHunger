@@ -14,7 +14,7 @@ Group {
   Label #ConfigLabel {
     Text: "Setting Name";
     Style: (FontSize: 12, TextColor: #b8c5d4, VerticalAlignment: Center);
-    Anchor: (Width: 280);
+    Anchor: (Width: 420);
   }
 
   Label { FlexWeight: 1; }

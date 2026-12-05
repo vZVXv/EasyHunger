@@ -17,9 +17,7 @@ import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.asset.type.item.config.Item;
-import com.hypixel.hytale.server.core.inventory.Inventory;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
-import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.haas.easyhunger.EasyHunger;
 
 import javax.annotation.Nonnull;
@@ -29,14 +27,13 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * EasyHungerValuesPage - Interactive UI for viewing and editing food/drink values.
- * Features tabs, search, category filters, and display names.
+ * EasyHungerValuesPage - Interactive UI for viewing and editing food/drink values and mod config.
  */
 public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValuesPage.ConfigEventData> {
 
     private String activeTab = "foods";
     private String searchQuery = "";
-    private String category = "all"; // all, vanilla, nocube, ale, cheff, other
+    private String category = "all";
     private final List<String> itemIds = new ArrayList<>();
 
     public static class ConfigEventData {
@@ -46,7 +43,7 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         public String newItemId;
         public String newValue;
         public String searchQuery;
-        public String configKey;  // For config tab
+        public String configKey;
 
         public static final BuilderCodec<ConfigEventData> CODEC = BuilderCodec
                 .builder(ConfigEventData.class, ConfigEventData::new)
@@ -71,18 +68,71 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         this.category = cat != null ? cat : "all";
     }
 
+    private String tr(String language, String key, String fallback) {
+        try {
+            I18nModule i18n = I18nModule.get();
+            String[] keys = key.startsWith("server.")
+                ? new String[] { key }
+                : new String[] { "server." + key, key };
+            String normLang = (language != null && !language.isEmpty()) ? language.replace('_', '-') : "en-US";
+            String lower = normLang.toLowerCase();
+            String[] langs = lower.startsWith("ru")
+                ? new String[] { normLang, "ru-RU" }
+                : (lower.startsWith("pt")
+                    ? new String[] { normLang, "pt-BR" }
+                    : new String[] { normLang, "en-US" });
+            for (String l : langs) {
+                for (String k : keys) {
+                    String msg = i18n.getMessage(l, k);
+                    if (msg != null && !msg.isEmpty() && !msg.equals(k)) {
+                        return msg;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return fallback;
+    }
+
+    private String tr(String language, String key, String fallback, Object... args) {
+        String result = tr(language, key, fallback);
+        for (int i = 0; i < args.length; i++) {
+            result = result.replace("{" + i + "}", String.valueOf(args[i]));
+        }
+        return result;
+    }
+
+    private void applyLocalizedStaticUi(UICommandBuilder cmd, String language) {
+        cmd.set("#TabFoods.Text", tr(language, "easyhunger.ui.tab.foods", "FOODS"));
+        cmd.set("#TabDrinks.Text", tr(language, "easyhunger.ui.tab.drinks", "DRINKS"));
+        cmd.set("#TabConfig.Text", tr(language, "easyhunger.ui.tab.config", "CONFIG"));
+        cmd.set("#FilterLabel.Text", tr(language, "easyhunger.ui.filter.label", "FILTER:"));
+        cmd.set("#CatAll.Text", tr(language, "easyhunger.ui.filter.all", "ALL"));
+        cmd.set("#CatVanilla.Text", tr(language, "easyhunger.ui.filter.vanilla", "VANILLA"));
+        cmd.set("#CatOther.Text", tr(language, "easyhunger.ui.filter.other", "OTHER"));
+        cmd.set("#SearchLabel.Text", tr(language, "easyhunger.ui.search.label", "Search:"));
+        cmd.set("#SearchInput.PlaceholderText", tr(language, "easyhunger.ui.search.placeholder", "Type to filter items..."));
+        cmd.set("#SearchButton.Text", tr(language, "easyhunger.ui.search.button", "SEARCH"));
+        cmd.set("#ColItemName.Text", tr(language, "easyhunger.ui.col.item", "Item Name"));
+        cmd.set("#ColValue.Text", tr(language, "easyhunger.ui.col.value", "Value"));
+        cmd.set("#NewItemId.PlaceholderText", tr(language, "easyhunger.ui.add.placeholder", "Item ID (e.g. Food_Beef_Raw)"));
+        cmd.set("#AddButton.Text", tr(language, "easyhunger.ui.add.button", "ADD"));
+        cmd.set("#InventoryTitle.Text", tr(language, "easyhunger.ui.inv.title", "YOUR INVENTORY (click to fill Item ID)"));
+        cmd.set("#HotbarTitle.Text", tr(language, "easyhunger.ui.inv.hotbar", "HOTBAR"));
+    }
+
     @Override
     public void build(
             @Nonnull Ref<EntityStore> ref,
             @Nonnull UICommandBuilder cmd,
             @Nonnull UIEventBuilder evt,
             @Nonnull Store<EntityStore> store) {
-        
+
         cmd.append("Pages/EasyHungerValuesUI.ui");
 
         String language = playerRef.getLanguage();
+        applyLocalizedStaticUi(cmd, language);
 
-        // Show/hide sections based on active tab
         boolean isConfigTab = activeTab.equals("config");
         cmd.set("#CategoryRow.Visible", !isConfigTab);
         cmd.set("#SearchRow.Visible", !isConfigTab);
@@ -95,25 +145,22 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         cmd.set("#ConfigList.Visible", isConfigTab);
 
         if (isConfigTab) {
-            buildConfigSection(cmd, evt);
-            // Only bind tabs for config, rest not needed
+            buildConfigSection(cmd, evt, language);
             evt.addEventBinding(CustomUIEventBindingType.Activating, "#TabFoods", EventData.of("Action", "tab:foods"), false);
             evt.addEventBinding(CustomUIEventBindingType.Activating, "#TabDrinks", EventData.of("Action", "tab:drinks"), false);
             evt.addEventBinding(CustomUIEventBindingType.Activating, "#TabConfig", EventData.of("Action", "tab:config"), false);
             return;
         }
 
-        // Render player inventory
         Player player = store.getComponent(ref, Player.getComponentType());
         if (player != null) {
             renderInventory(cmd, evt, player);
         }
 
-        Map<String, Float> allItems = activeTab.equals("foods") 
+        Map<String, Float> allItems = activeTab.equals("foods")
             ? EasyHunger.get().getFoodsConfig().getFoodValues()
             : EasyHunger.get().getDrinksConfig().getDrinkValues();
 
-        // Show/hide category buttons based on installed mods
         cmd.set("#CatVanilla.Visible", hasCategoryItems("vanilla", allItems));
         cmd.set("#CatNoCube.Visible", hasCategoryItems("nocube", allItems));
         cmd.set("#CatSnip3.Visible", hasCategoryItems("snip3", allItems));
@@ -130,19 +177,12 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         cmd.set("#CatOther.Visible", hasCategoryItems("other", allItems));
 
         final String query = searchQuery.toLowerCase().trim();
-        
-        // Filter by:
-        // 1. Item exists in game (installed mods only) OR is from EasyHunger mod
-        // 2. Search query (searches both ID and display name)
-        // 3. Category filter
+
         Map<String, Float> items = allItems.entrySet().stream()
             .filter(e -> {
                 String itemId = e.getKey();
-                // Always show EasyHunger mod items (our own mod)
                 if (itemId.startsWith("EasyHunger_")) return true;
-                // Always show items that would be categorized as OTHER (custom entries)
                 if (ItemCategoryFilter.getCategory(itemId).equals("other")) return true;
-                // Check if item exists in game for other mods
                 Item item = (Item) Item.getAssetMap().getAsset(itemId);
                 if (item == null) item = (Item) Item.getAssetMap().getAsset("*" + itemId);
                 return item != null;
@@ -162,22 +202,20 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         for (Map.Entry<String, Float> entry : items.entrySet()) {
             String itemId = entry.getKey();
             float value = entry.getValue();
-            
+
             itemIds.add(itemId);
-            
+
             String selector = "#ItemList[" + index + "]";
             cmd.append("#ItemList", "Pages/ItemEntry.ui");
-            
-            // Set item icon - map EasyHunger config IDs to real item IDs
+
             String iconId = getIconItemId(itemId);
             cmd.set(selector + " #ItemIcon.ItemId", iconId);
-            
-            // Show display name with item ID in tooltip
+
             String displayName = getDisplayName(itemId, language);
             cmd.set(selector + " #ItemName.Text", displayName);
             cmd.set(selector + " #ItemName.TooltipTextSpans", Message.raw(itemId));
             cmd.set(selector + " #ValueInput.Value", formatValue(value));
-            
+
             evt.addEventBinding(
                 CustomUIEventBindingType.ValueChanged,
                 selector + " #ValueInput",
@@ -187,24 +225,23 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
                     .append("@Value", selector + " #ValueInput.Value"),
                 false
             );
-            
+
             index++;
         }
 
-        // Total label
-        String itemType = activeTab.equals("foods") ? "foods" : "drinks";
+        String itemType = activeTab.equals("foods")
+            ? tr(language, "easyhunger.ui.type.foods", "foods")
+            : tr(language, "easyhunger.ui.type.drinks", "drinks");
         if (query.isEmpty() && category.equals("all")) {
-            cmd.set("#TotalLabel.Text", "Total: " + index + " " + itemType);
+            cmd.set("#TotalLabel.Text", tr(language, "easyhunger.ui.total", "Total: {0} {1}", index, itemType));
         } else {
-            cmd.set("#TotalLabel.Text", "Showing: " + index + " of " + allItems.size() + " " + itemType);
+            cmd.set("#TotalLabel.Text", tr(language, "easyhunger.ui.showing", "Showing: {0} of {1} {2}", index, allItems.size(), itemType));
         }
 
-        // Bind tabs
         evt.addEventBinding(CustomUIEventBindingType.Activating, "#TabFoods", EventData.of("Action", "tab:foods"), false);
         evt.addEventBinding(CustomUIEventBindingType.Activating, "#TabDrinks", EventData.of("Action", "tab:drinks"), false);
         evt.addEventBinding(CustomUIEventBindingType.Activating, "#TabConfig", EventData.of("Action", "tab:config"), false);
 
-        // Bind category filters
         evt.addEventBinding(CustomUIEventBindingType.Activating, "#CatAll", EventData.of("Action", "cat:all"), false);
         evt.addEventBinding(CustomUIEventBindingType.Activating, "#CatVanilla", EventData.of("Action", "cat:vanilla"), false);
         evt.addEventBinding(CustomUIEventBindingType.Activating, "#CatNoCube", EventData.of("Action", "cat:nocube"), false);
@@ -221,29 +258,28 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         evt.addEventBinding(CustomUIEventBindingType.Activating, "#CatCheff", EventData.of("Action", "cat:cheff"), false);
         evt.addEventBinding(CustomUIEventBindingType.Activating, "#CatOther", EventData.of("Action", "cat:other"), false);
 
-        // Bind search (button click)
         evt.addEventBinding(CustomUIEventBindingType.Activating, "#SearchButton",
             new EventData().append("Action", "search").append("@SearchQuery", "#SearchInput.Value"));
-        
-        // Bind search (live search when typing)
+
         evt.addEventBinding(CustomUIEventBindingType.ValueChanged, "#SearchInput",
             new EventData().append("Action", "search").append("@SearchQuery", "#SearchInput.Value"), false);
 
-        // Bind add
         evt.addEventBinding(CustomUIEventBindingType.Activating, "#AddButton",
             new EventData().append("Action", "add").append("@NewItemId", "#NewItemId.Value").append("@NewValue", "#NewValue.Value"));
     }
 
-    /**
-     * Gets the display name for an item, using translation if available, 
-     * otherwise formatting the item ID.
-     */
     private String getDisplayName(String itemId, String language) {
         if (itemId == null || itemId.isEmpty()) {
             return "Unknown";
         }
 
-        // Try to get the Item object and its translation
+        if (itemId.equals("EasyHunger_Odre")) {
+            return tr(language, "items.EasyHunger_Odre_Filled.name", "EasyHunger Waterskin");
+        }
+        if (itemId.equals("EasyHunger_WaterBowl")) {
+            return tr(language, "items.EasyHunger_WaterBowl_Filled.name", "EasyHunger Water Bowl");
+        }
+
         try {
             Item item = (Item) Item.getAssetMap().getAsset(itemId);
             if (item == null) item = (Item) Item.getAssetMap().getAsset("*" + itemId);
@@ -260,51 +296,37 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             // Fallback to formatting the ID
         }
 
-        // Fallback: format the item ID as a readable name
         return formatItemId(itemId);
     }
 
-    /**
-     * Formats an item ID into a readable display name.
-     * Example: "Food_Beef_Raw" -> "Beef Raw"
-     */
     private String formatItemId(String itemId) {
         if (itemId == null) return "Unknown";
-        
-        // Special display name mappings
-        if (itemId.equals("EasyHunger_Odre")) return "EasyHunger WaterSkin";
+
+        if (itemId.equals("EasyHunger_Odre")) return "EasyHunger Waterskin";
         if (itemId.equals("EasyHunger_WaterBowl")) return "EasyHunger Water Bowl";
-        
+
         String id = itemId;
-        
-        // Remove namespace prefix if present (e.g., "hytale:Food_Beef")
+
         if (id.contains(":")) {
             id = id.substring(id.indexOf(":") + 1);
         }
-        
-        // Remove common prefixes
+
         String[] prefixesToRemove = {
             "Food_", "Plant_", "Ingredient_", "Halloween_", "Christmas_",
             "NoCube_", "Bowl_", "Brewery_", "AndiemgCheff_", "Drink_"
         };
-        
+
         for (String prefix : prefixesToRemove) {
             if (id.startsWith(prefix)) {
                 id = id.substring(prefix.length());
                 break;
             }
         }
-        
-        // Replace underscores with spaces
+
         return id.replace("_", " ");
     }
 
-    /**
-     * Maps config IDs to the actual item IDs for icon display.
-     * EasyHunger items use prefixes in config but full IDs for assets.
-     */
     private String getIconItemId(String configId) {
-        // EasyHunger items: config uses short form, actual item has _Empty suffix
         if (configId.equals("EasyHunger_Odre")) {
             return "EasyHunger_Odre_Empty";
         }
@@ -315,7 +337,6 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         if (itemWithStar != null) {
             return "*" + configId;
         }
-        // Default: use as-is
         return configId;
     }
 
@@ -328,9 +349,9 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             @Nonnull Ref<EntityStore> ref,
             @Nonnull Store<EntityStore> store,
             @Nonnull ConfigEventData data) {
-        
+
         if (data == null || data.action == null) return;
-        
+
         Player player = store.getComponent(ref, Player.getComponentType());
         if (player == null) return;
 
@@ -348,7 +369,7 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         } else if (data.action.equals("add")) {
             handleAdd(data);
             rebuild(ref, store);
-         } else if (data.action.startsWith("invSlot:")) {
+        } else if (data.action.startsWith("invSlot:")) {
             int slot = Integer.parseInt(data.action.substring(8));
             ItemStack stack;
             if (slot < 36) {
@@ -363,7 +384,7 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
                     itemId = itemId.substring(1);
                 }
                 cmd.set("#NewItemId.Value", itemId);
-                cmd.set("#InventoryFeedback.Text", "Selected: " + itemId);
+                cmd.set("#InventoryFeedback.Text", tr(playerRef.getLanguage(), "easyhunger.ui.inv.selected", "Selected: {0}", itemId));
                 sendUpdate(cmd, new UIEventBuilder(), false);
             }
         } else if (data.action.equals("setValue")) {
@@ -372,34 +393,23 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             handleSetConfig(data);
         }
     }
-    
-    /**
-     * Updates only the item list without rebuilding the entire UI.
-     * This preserves the search input field value.
-     */
+
     private void updateItemList(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store) {
         UICommandBuilder cmd = new UICommandBuilder();
         UIEventBuilder evt = new UIEventBuilder();
-        
+
         String language = playerRef.getLanguage();
         String query = searchQuery.toLowerCase();
-        
-        Map<String, Float> allItems = activeTab.equals("foods") 
+
+        Map<String, Float> allItems = activeTab.equals("foods")
             ? EasyHunger.get().getFoodsConfig().getFoodValues()
             : EasyHunger.get().getDrinksConfig().getDrinkValues();
-        
-        // Filter by:
-        // 1. Item exists in game (installed mods only)
-        // 2. Search query (searches both ID and display name)
-        // 3. Category filter
+
         Map<String, Float> items = allItems.entrySet().stream()
             .filter(e -> {
                 String itemId = e.getKey();
-                // Always show EasyHunger mod items (our own mod)
                 if (itemId.startsWith("EasyHunger_")) return true;
-                // Always show items that would be categorized as OTHER (custom entries)
                 if (ItemCategoryFilter.getCategory(itemId).equals("other")) return true;
-                // Check if item exists in game for other mods
                 Item item = (Item) Item.getAssetMap().getAsset(itemId);
                 if (item == null) item = (Item) Item.getAssetMap().getAsset("*" + itemId);
                 return item != null;
@@ -412,31 +422,29 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             })
             .filter(e -> matchesCategory(e.getKey()))
             .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
-        
-        // Clear existing list container
+
         cmd.clear("#ItemList");
-        
+
         itemIds.clear();
-        
+
         int index = 0;
         for (Map.Entry<String, Float> entry : items.entrySet()) {
             String itemId = entry.getKey();
             float value = entry.getValue();
-            
+
             itemIds.add(itemId);
-            
+
             String selector = "#ItemList[" + index + "]";
             cmd.append("#ItemList", "Pages/ItemEntry.ui");
-            
-            // Set item icon - map EasyHunger config IDs to real item IDs
+
             String iconId = getIconItemId(itemId);
             cmd.set(selector + " #ItemIcon.ItemId", iconId);
-            
+
             String displayName = getDisplayName(itemId, language);
             cmd.set(selector + " #ItemName.Text", displayName);
             cmd.set(selector + " #ItemName.TooltipTextSpans", Message.raw(itemId));
             cmd.set(selector + " #ValueInput.Value", formatValue(value));
-            
+
             evt.addEventBinding(
                 CustomUIEventBindingType.ValueChanged,
                 selector + " #ValueInput",
@@ -446,30 +454,26 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
                     .append("@Value", selector + " #ValueInput.Value"),
                 false
             );
-            
+
             index++;
         }
-        
-        // Update total label
-        String itemType = activeTab.equals("foods") ? "foods" : "drinks";
+
+        String itemType = activeTab.equals("foods")
+            ? tr(language, "easyhunger.ui.type.foods", "foods")
+            : tr(language, "easyhunger.ui.type.drinks", "drinks");
         if (query.isEmpty() && category.equals("all")) {
-            cmd.set("#TotalLabel.Text", "Total: " + index + " " + itemType);
+            cmd.set("#TotalLabel.Text", tr(language, "easyhunger.ui.total", "Total: {0} {1}", index, itemType));
         } else {
-            cmd.set("#TotalLabel.Text", "Showing: " + index + " of " + allItems.size() + " " + itemType);
+            cmd.set("#TotalLabel.Text", tr(language, "easyhunger.ui.showing", "Showing: {0} of {1} {2}", index, allItems.size(), itemType));
         }
-        
+
         sendUpdate(cmd, evt, false);
     }
 
-    /**
-     * Builds the config section with all editable settings
-     */
-    private void buildConfigSection(UICommandBuilder cmd, UIEventBuilder evt) {
+    private void buildConfigSection(UICommandBuilder cmd, UIEventBuilder evt, String language) {
         var config = EasyHunger.get().getConfig();
-        
-        // Define all config entries: key, label, value, tooltip (only numeric configs)
-        Object[][] configs = {
-            // Hunger configs
+
+        String[][] configs = {
             {"MaxHunger", "Max Hunger", String.valueOf(config.getMaxHunger()), "Maximum hunger level the player can have."},
             {"StarvationTickRate", "Starvation Tick Rate", String.valueOf(config.getStarvationTickRate()), "How often (in seconds) hunger decreases."},
             {"StarvationPerTick", "Starvation Per Tick", String.valueOf(config.getStarvationPerTick()), "Amount of hunger lost per tick."},
@@ -477,32 +481,29 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             {"HungryThreshold", "Hungry Threshold", String.valueOf(config.getHungryThreshold()), "Hunger level where warnings start appearing."},
             {"BlockBreakHungerCost", "Block Break Hunger Cost", String.valueOf(config.getBlockBreakHungerCost()), "Hunger consumed when breaking blocks."},
             {"JumpHungerCost", "Jump Hunger Cost", String.valueOf(config.getJumpHungerCost()), "Hunger consumed when jumping."},
-            // Thirst configs
             {"MaxThirst", "Max Thirst", String.valueOf(config.getMaxThirst()), "Maximum thirst level the player can have."},
             {"ThirstDecayRate", "Thirst Decay Rate", String.valueOf(config.getThirstDecayRate()), "Amount of thirst lost per tick."},
             {"SprintThirstMultiplier", "Sprint Thirst Multiplier", String.valueOf(config.getSprintThirstMultiplier()), "Multiplier applied to thirst decay when sprinting."},
             {"ThirstDamage", "Thirst Damage", String.valueOf(config.getThirstDamage()), "Damage taken when thirst reaches zero."},
             {"ThirstyThreshold", "Thirsty Threshold", String.valueOf(config.getThirstyThreshold()), "Thirst level where warnings start appearing."},
             {"StarvationStaminaModifier", "Stamina Modifier", String.valueOf(config.getStarvationStaminaModifier()), "How much stamina depletion affects hunger decay."},
-            
-            // Idle Pause configs
             {"IdlePauseEnabled", "Idle Pause Enabled", String.valueOf(config.isIdlePauseEnabled()), "Pause hunger/thirst when standing still."},
             {"IdlePauseSeconds", "Idle Pause Time (s)", String.valueOf(config.getIdlePauseSeconds()), "Time in seconds to wait before pausing decay."}
         };
-        
+
         for (int i = 0; i < configs.length; i++) {
-            String key = (String) configs[i][0];
-            String label = (String) configs[i][1];
-            String value = (String) configs[i][2];
-            String tooltip = (String) configs[i][3];
-            
+            String key = configs[i][0];
+            String label = tr(language, "easyhunger.ui.cfg." + key + ".label", configs[i][1]);
+            String value = configs[i][2];
+            String tooltip = tr(language, "easyhunger.ui.cfg." + key + ".tip", configs[i][3]);
+
             String selector = "#ConfigList[" + i + "]";
             cmd.append("#ConfigList", "Pages/ConfigEntry.ui");
-            
+
             cmd.set(selector + " #ConfigLabel.Text", label);
             cmd.set(selector + " #ConfigValue.Value", value);
             cmd.set(selector + ".TooltipText", tooltip);
-            
+
             evt.addEventBinding(
                 CustomUIEventBindingType.ValueChanged,
                 selector + " #ConfigValue",
@@ -516,8 +517,9 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
     }
 
     private void handleAdd(ConfigEventData data) {
+        String lang = playerRef.getLanguage();
         if (data.newItemId == null || data.newItemId.trim().isEmpty()) {
-            playerRef.sendMessage(Message.empty().insert("Error: Item ID cannot be empty!"));
+            playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.emptyId", "Error: Item ID cannot be empty!")));
             return;
         }
 
@@ -528,7 +530,7 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             try {
                 value = Float.parseFloat(data.newValue.trim());
             } catch (NumberFormatException e) {
-                playerRef.sendMessage(Message.empty().insert("Error: Invalid value!"));
+                playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.invalidValue", "Error: Invalid value!")));
                 return;
             }
         }
@@ -540,27 +542,28 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             EasyHunger.get().getDrinksConfig().setDrinkValue(itemId, value);
             EasyHunger.get().saveDrinksConfig();
         }
-        playerRef.sendMessage(Message.empty().insert("Added: " + itemId + " = " + formatValue(value)));
+        playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.added", "Added: {0} = {1}", itemId, formatValue(value))));
     }
 
     private void handleSetValue(ConfigEventData data) {
         if (data.index == null || data.value == null) return;
-        
+        String lang = playerRef.getLanguage();
+
         try {
             int idx = Integer.parseInt(data.index);
             if (idx < 0 || idx >= itemIds.size()) return;
-            
+
             String itemId = itemIds.get(idx);
             float newValue;
-            
+
             try {
                 newValue = Float.parseFloat(data.value.trim());
                 newValue = Math.max(0, newValue);
             } catch (NumberFormatException e) {
-                playerRef.sendMessage(Message.empty().insert("Invalid value for " + itemId));
+                playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.invalidItemValue", "Invalid value for {0}", itemId)));
                 return;
             }
-            
+
             if (activeTab.equals("foods")) {
                 EasyHunger.get().getFoodsConfig().setFoodValue(itemId, newValue);
                 EasyHunger.get().saveFoodsConfig();
@@ -568,8 +571,8 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
                 EasyHunger.get().getDrinksConfig().setDrinkValue(itemId, newValue);
                 EasyHunger.get().saveDrinksConfig();
             }
-            playerRef.sendMessage(Message.empty().insert("Updated: " + itemId + " = " + formatValue(newValue)));
-            
+            playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.updated", "Updated: {0} = {1}", itemId, formatValue(newValue))));
+
         } catch (NumberFormatException e) {
             // Ignore invalid index
         }
@@ -577,22 +580,21 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
 
     private void handleSetConfig(ConfigEventData data) {
         if (data.configKey == null || data.value == null) return;
-        
+
         var config = EasyHunger.get().getConfig();
         String key = data.configKey;
         String valueStr = data.value.trim();
-        
+        String lang = playerRef.getLanguage();
+        String displayKey = tr(lang, "easyhunger.ui.cfg." + key + ".label", key);
+
         try {
             switch (key) {
-                // Integer configs
                 case "MaxHunger":
                     config.setMaxHunger(Integer.parseInt(valueStr));
                     break;
                 case "MaxThirst":
                     config.setMaxThirst(Integer.parseInt(valueStr));
                     break;
-                    
-                // Float configs
                 case "StarvationTickRate":
                     config.setStarvationTickRate(Float.parseFloat(valueStr));
                     break;
@@ -629,34 +631,26 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
                 case "WellFedThreshold":
                     config.setWellFedThreshold(Float.parseFloat(valueStr));
                     break;
-                    
-                // Idle Pause
                 case "IdlePauseEnabled":
                     config.setIdlePauseEnabled(Boolean.parseBoolean(valueStr));
                     break;
                 case "IdlePauseSeconds":
                     config.setIdlePauseSeconds(Float.parseFloat(valueStr));
                     break;
-                    
                 default:
-                    playerRef.sendMessage(Message.empty().insert("Unknown config key: " + key));
+                    playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.unknownKey", "Unknown config key: {0}", key)));
                     return;
             }
-            
-            // Save config
+
             EasyHunger.get().saveConfig();
-            playerRef.sendMessage(Message.empty().insert("Config updated: " + key + " = " + valueStr));
-            
+            playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.configUpdated", "Config updated: {0} = {1}", displayKey, valueStr)));
+
         } catch (NumberFormatException e) {
-            playerRef.sendMessage(Message.empty().insert("Invalid value for " + key + ": " + valueStr));
+            playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.invalidConfigValue", "Invalid value for {0}: {1}", displayKey, valueStr)));
         }
     }
 
-    /**
-     * Renders the player's inventory grid (4 rows of 9 slots + hotbar).
-     */
     private void renderInventory(UICommandBuilder cmd, UIEventBuilder evt, Player player) {
-        // Main inventory: 4 rows of 9 slots (slots 0-35)
         for (int row = 0; row < 4; row++) {
             String rowId = "#InvRow" + row;
             cmd.clear(rowId);
@@ -676,7 +670,6 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
                     EventData.of("Action", "invSlot:" + slot), false);
             }
         }
-        // Hotbar: 9 slots (slots 36-44)
         cmd.clear("#HotbarRow");
         for (int i = 0; i < 9; i++) {
             cmd.append("#HotbarRow", "Pages/EasyHungerInventorySlot.ui");
@@ -709,19 +702,13 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         }
     }
 
-    /**
-     * Checks if there are any installed items for a specific category.
-     * Used to hide category buttons when no items from that mod are installed.
-     */
     private boolean hasCategoryItems(String categoryName, Map<String, Float> allItems) {
         return allItems.keySet().stream().anyMatch(itemId -> {
-            // Check if item exists in game (or is from EasyHunger)
             if (!itemId.startsWith("EasyHunger_")) {
                 Item item = (Item) Item.getAssetMap().getAsset(itemId);
                 if (item == null) item = (Item) Item.getAssetMap().getAsset("*" + itemId);
                 if (item == null) return false;
             }
-            // Check category using the filter
             return ItemCategoryFilter.matchesCategory(itemId, categoryName);
         });
     }

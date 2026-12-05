@@ -24,21 +24,21 @@ $C.@PageOverlay {
 
         $C.@TextButton #TabFoods {
           Text: "FOODS";
-          Anchor: (Width: 120, Height: 30);
+          Anchor: (Width: 140, Height: 30);
         }
 
         Group { Anchor: (Width: 12); }
 
         $C.@TextButton #TabDrinks {
           Text: "DRINKS";
-          Anchor: (Width: 120, Height: 30);
+          Anchor: (Width: 140, Height: 30);
         }
 
         Group { Anchor: (Width: 12); }
 
         $C.@TextButton #TabConfig {
           Text: "CONFIG";
-          Anchor: (Width: 120, Height: 30);
+          Anchor: (Width: 140, Height: 30);
         }
       }
 
@@ -47,7 +47,7 @@ $C.@PageOverlay {
         Anchor: (Height: 32, Bottom: 6);
         LayoutMode: Left;
 
-        Label {
+        Label #FilterLabel {
           Text: "FILTER:";
           Style: (FontSize: 10, TextColor: #878e9c, RenderUppercase: true, VerticalAlignment: Center);
           Anchor: (Right: 8, Vertical: 0);
@@ -237,7 +237,7 @@ $C.@PageOverlay {
 
         TextButton #CatOther {
           Text: "OTHER";
-          Anchor: (Width: 55, Height: 24, Vertical: 0);
+          Anchor: (Width: 65, Height: 24, Vertical: 0);
           Background: (Color: #1e2d3d);
           OutlineColor: #3a4a5a;
           OutlineSize: 1;
@@ -254,7 +254,7 @@ $C.@PageOverlay {
         Anchor: (Height: 30, Bottom: 6);
         LayoutMode: Left;
 
-        Label {
+        Label #SearchLabel {
           Text: "Search:";
           Style: (FontSize: 11, TextColor: #96a9be, VerticalAlignment: Center);
           Anchor: (Width: 55, Vertical: 0);
@@ -290,7 +290,7 @@ $C.@PageOverlay {
         // Spacer for icon
         Group { Anchor: (Width: 40); }
 
-        Label {
+        Label #ColItemName {
           Text: "Item Name";
           Style: (FontSize: 11, RenderBold: true, TextColor: #96a9be, VerticalAlignment: Center);
           Anchor: (Width: 280);
@@ -298,10 +298,10 @@ $C.@PageOverlay {
 
         Label { FlexWeight: 1; }
 
-        Label {
+        Label #ColValue {
           Text: "Value";
           Style: (FontSize: 11, RenderBold: true, TextColor: #96a9be, VerticalAlignment: Center, HorizontalAlignment: Center);
-          Anchor: (Width: 70);
+          Anchor: (Width: 90);
         }
       }
 
@@ -397,7 +397,7 @@ $C.@PageOverlay {
           Background: (Color: #3a4a6a);
         }
 
-        Label {
+        Label #HotbarTitle {
           Text: "HOTBAR";
           Style: (FontSize: 10, TextColor: #666666, LetterSpacing: 1, HorizontalAlignment: Center);
           Anchor: (Height: 18, Bottom: 4);

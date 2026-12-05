@@ -80,7 +80,7 @@ public class EasyHungerConfig {
 
     private Integer maxHunger = 50;
     private float starvationTickRate = 2f;
-    private float starvationPerTick = 0.04f;
+    private float starvationPerTick = 0.03f;
 
     public Integer getMaxHunger() { return maxHunger; }
     private float starvationStaminaModifier = 0.177f;
@@ -95,7 +95,7 @@ public class EasyHungerConfig {
     // Thirst settings
     private boolean thirstEnabled = true; // Enable/disable thirst system
     private Integer maxThirst = 50; // Match default hunger for symmetry
-    private float thirstDecayRate = 0.05f; // Slower than hunger? Or same.
+    private float thirstDecayRate = 0.04f; // Slower than hunger? Or same.
     private float sprintThirstMultiplier = 1.5f;
     private float thirstyThreshold = 20.0f; // Same as hungryThreshold
     private boolean pauseWhileSleeping = true; // Pause hunger/thirst while sleeping
