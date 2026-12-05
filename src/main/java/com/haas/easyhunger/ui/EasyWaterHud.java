@@ -23,7 +23,7 @@ public class EasyWaterHud extends CustomUIHud {
     private boolean visible = true;
 
     public EasyWaterHud(@NonNullDecl PlayerRef playerRef, GameMode gameMode, float thirstLevel) {
-        super(playerRef);
+        super(playerRef, hudIdentifier);
         this.gameMode = gameMode;
         this.thirstLevel = thirstLevel;
         hudMap.put(playerRef, this);

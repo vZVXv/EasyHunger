@@ -1,6 +1,6 @@
 package com.haas.easyhunger.utils;
 
-import com.hypixel.hytale.math.vector.Vector3d;
+import org.joml.Vector3d;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -56,8 +56,8 @@ public class BiomeUtils {
             
             ChunkGenerator generator = (ChunkGenerator) worldGen;
             int seed = (int) world.getWorldConfig().getSeed();
-            int x = (int) position.getX();
-            int z = (int) position.getZ();
+            int x = (int) position.x();
+            int z = (int) position.z();
             
             ZoneBiomeResult result = generator.generateZoneBiomeResultAt(seed, x, z);
             if (result == null) return null;
@@ -88,8 +88,8 @@ public class BiomeUtils {
             
             ChunkGenerator generator = (ChunkGenerator) worldGen;
             int seed = (int) world.getWorldConfig().getSeed();
-            int x = (int) position.getX();
-            int z = (int) position.getZ();
+            int x = (int) position.x();
+            int z = (int) position.z();
             
             ZoneBiomeResult result = generator.generateZoneBiomeResultAt(seed, x, z);
             if (result == null || result.getZoneResult() == null) return null;

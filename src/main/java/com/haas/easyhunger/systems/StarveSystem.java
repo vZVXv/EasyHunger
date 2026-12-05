@@ -24,7 +24,7 @@ import com.haas.easyhunger.components.HungerComponent;
 import com.haas.easyhunger.utils.HungerProtectionUtils;
 import com.haas.easyhunger.utils.BiomeUtils;
 import com.haas.easyhunger.config.BiomeModifiersConfig;
-import com.hypixel.hytale.server.core.entity.EntityUtils;
+import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import org.checkerframework.checker.nullness.compatqual.NonNullDecl;
 
 import javax.annotation.Nonnull;
@@ -119,8 +119,8 @@ public class StarveSystem extends EntityTickingSystem<EntityStore> {
         float biomeMultiplier = 1.0f;
         Player player = archetypeChunk.getComponent(index, Player.getComponentType());
         if (player != null && player.getWorld() != null) {
-            Holder holder = EntityUtils.toHolder(index, archetypeChunk);
-            String biomeName = BiomeUtils.getPlayerBiomeName(player, holder);
+            TransformComponent transform = archetypeChunk.getComponent(index, TransformComponent.getComponentType());
+            String biomeName = transform != null ? BiomeUtils.getBiomeNameAt(player.getWorld(), transform.getPosition()) : null;
             biomeMultiplier = EasyHunger.get().getBiomeConfig().getHungerMultiplier(biomeName);
         }
         

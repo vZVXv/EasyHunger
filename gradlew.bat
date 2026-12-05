@@ -36,7 +36,7 @@ for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
 set DEFAULT_JVM_OPTS="-Xmx64m" "-Xms64m"
 
 @rem Set JAVA_HOME if not defined
-if not defined JAVA_HOME set "JAVA_HOME=C:\Program Files\jdk-25.0.1+8"
+
 
 @rem Find java.exe
 if defined JAVA_HOME goto findJavaFromJavaHome

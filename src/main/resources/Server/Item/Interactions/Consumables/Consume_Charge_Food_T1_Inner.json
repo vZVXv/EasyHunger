@@ -11,7 +11,7 @@
         "0.0": {
             "Type": "EasyHunger_FailedFeeding"
         },
-        "2.0": {
+        "2.5": {
             "Type": "ModifyInventory",
             "AdjustHeldItemQuantity": -1,
             "Next": {

@@ -49,7 +49,7 @@ public class EasyHungerPlayerReady {
                 com.haas.easyhunger.ui.EasyCombinedHud combinedHud = new com.haas.easyhunger.ui.EasyCombinedHud(
                     playerRef, player.getGameMode(), hungerLevel, thirstLevel, thirstEnabled
                 );
-                player.getHudManager().setCustomHud(playerRef, combinedHud);
+                player.getHudManager().addCustomHud(playerRef, combinedHud);
             }
         });
     }

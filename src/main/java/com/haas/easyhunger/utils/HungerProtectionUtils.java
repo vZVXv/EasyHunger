@@ -1,7 +1,7 @@
 package com.haas.easyhunger.utils;
 
 import com.hypixel.hytale.server.core.universe.PlayerRef;
-import com.hypixel.hytale.math.vector.Vector3d;
+import org.joml.Vector3d;
 import java.lang.reflect.Method;
 import java.util.UUID;
 
@@ -124,9 +124,9 @@ public class HungerProtectionUtils {
             // Uses the passed worldName directly
             java.util.Set<?> regions = (java.util.Set<?>) getRegionsAtMethod.invoke(api, 
                 worldName, 
-                pos.getX(), 
-                pos.getY(), 
-                pos.getZ()
+                pos.x(), 
+                pos.y(), 
+                pos.z()
             );
 
             if (regions != null && !regions.isEmpty()) {

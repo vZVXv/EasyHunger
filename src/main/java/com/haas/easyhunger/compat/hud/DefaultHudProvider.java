@@ -12,6 +12,6 @@ class DefaultHudProvider implements HudProvider {
         @NonNullDecl String hudIdentifier,
         @NonNullDecl CustomUIHud hud
     ) {
-        player.getHudManager().setCustomHud(playerRef, hud);
+        player.getHudManager().addCustomHud(playerRef, hud);
     }
 }

@@ -31,7 +31,7 @@ public class EasyCombinedHud extends CustomUIHud {
 
     public EasyCombinedHud(@NonNullDecl PlayerRef playerRef, GameMode gameMode,
                            float hungerLevel, float thirstLevel, boolean thirstEnabled) {
-        super(playerRef);
+        super(playerRef, "com.haas.easyhunger.hud.combined");
         this.gameMode = gameMode;
         this.hungerLevel = hungerLevel;
         this.thirstLevel = thirstLevel;

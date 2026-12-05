@@ -25,7 +25,7 @@ public class EasyHungerHud extends CustomUIHud {
     private boolean visible = true;
 
     public EasyHungerHud(@NonNullDecl PlayerRef playerRef, GameMode gameMode, float hungerLevel) {
-        super(playerRef);
+        super(playerRef, hudIdentifier);
         this.gameMode = gameMode;
         this.hungerLevel = hungerLevel;
         hudMap.put(playerRef, this);

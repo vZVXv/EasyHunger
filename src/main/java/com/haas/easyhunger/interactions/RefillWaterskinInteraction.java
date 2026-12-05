@@ -10,7 +10,7 @@ import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.math.iterator.BlockIterator;
 import com.hypixel.hytale.math.util.ChunkUtil;
-import com.hypixel.hytale.math.vector.Vector3d;
+import org.joml.Vector3d;
 import com.hypixel.hytale.protocol.InteractionState;
 import com.hypixel.hytale.protocol.InteractionSyncData;
 import com.hypixel.hytale.protocol.InteractionType;
@@ -143,10 +143,10 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
             float distance = 5.0f;
 
             // Calculate ray from player's eye position in look direction
-            Vector3d fromPos = transformComponent.getPosition().clone();
+            Vector3d fromPos = new Vector3d(transformComponent.getPosition());
             fromPos.y += (double) modelComponent.getModel().getEyeHeight(ref, commandBuffer);
             Vector3d lookDir = headRotationComponent.getDirection();
-            Vector3d toPos = fromPos.clone().add(lookDir.scale(distance));
+            Vector3d toPos = new Vector3d(fromPos).add(new Vector3d(lookDir).mul(distance));
 
             AtomicBoolean refilled = new AtomicBoolean(false);
 

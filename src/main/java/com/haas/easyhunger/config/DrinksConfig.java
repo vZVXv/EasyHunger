@@ -35,7 +35,7 @@ public class DrinksConfig {
         drinkValues.put("EasyHunger_WaterBowl", 5.0f);
         
         // Vanilla/Other containers
-        drinkValues.put("Container_Bucket_State_Filled_Water", 10.0f);
+        // Container_Bucket_State_Filled_Water removed (pouring water restored thirst)
         drinkValues.put("Deco_Mug_State_Filled_Water", 5.0f);
         
         // NoCube Orchard - Fruit Juices
@@ -194,6 +194,10 @@ public class DrinksConfig {
         // This ensures old users don't see duplicated or broken entries in UIs when updating the Mod.
         if (mutableValues.containsKey("Deco_Mug")) {
             mutableValues.remove("Deco_Mug");
+            changed = true;
+        }
+        if (mutableValues.containsKey("Container_Bucket_State_Filled_Water")) {
+            mutableValues.remove("Container_Bucket_State_Filled_Water");
             changed = true;
         }
         if (mutableValues.containsKey("Container_Bucket")) {

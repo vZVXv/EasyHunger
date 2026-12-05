@@ -12,7 +12,7 @@ import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.EntityEventSystem;
 import com.hypixel.hytale.server.core.entity.entities.Player;
-import com.hypixel.hytale.server.core.inventory.InventoryChangeEvent;
+import com.hypixel.hytale.server.core.event.events.ecs.InventoryChangeEvent;
 import com.hypixel.hytale.server.core.inventory.transaction.Transaction;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
@@ -96,7 +96,7 @@ public class EasyThirstHandler extends EntityEventSystem<EntityStore, InventoryC
                 Float drinkValue = EasyHunger.get().getDrinksConfig().getDrinkValue(itemId);
                 
                 // Skip EasyHunger items - they use EasyHunger_DrinkWater interaction which already handles thirst
-                if (itemId != null && itemId.startsWith("EasyHunger_")) {
+                if (itemId != null && (itemId.startsWith("EasyHunger_") || itemId.contains("Bucket"))) {
                     return;
                 }
                 
