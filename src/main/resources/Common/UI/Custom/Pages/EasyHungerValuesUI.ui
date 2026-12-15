@@ -316,7 +316,7 @@ $C.@PageOverlay {
 
       // Config List (scrollable) - visible when config tab is active
       Group #ConfigList {
-        Anchor: (Height: 530, Bottom: 10);
+        Anchor: (Height: 770, Bottom: 0);
         LayoutMode: TopScrolling;
         Background: (Color: #0a0f17(0.5));
         Padding: (Full: 5);

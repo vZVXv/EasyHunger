@@ -1,0 +1,8 @@
+{
+    "StatModifiers": {
+        "Health": 0.5
+    },
+    "OverlapBehavior": "Overwrite",
+    "Infinite": true,
+    "DamageCalculatorCooldown": 1
+}

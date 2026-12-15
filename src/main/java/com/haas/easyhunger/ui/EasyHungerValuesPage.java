@@ -391,6 +391,8 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             handleSetValue(data);
         } else if (data.action.equals("setConfig")) {
             handleSetConfig(data);
+        } else if (data.action.equals("toggleConfig")) {
+            handleToggleConfig(data);
         }
     }
 
@@ -472,23 +474,29 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
 
     private void buildConfigSection(UICommandBuilder cmd, UIEventBuilder evt, String language) {
         var config = EasyHunger.get().getConfig();
+        String onText = tr(language, "easyhunger.ui.toggle.on", "ON");
+        String offText = tr(language, "easyhunger.ui.toggle.off", "OFF");
 
+        // Columns: key, fallbackLabel, value, fallbackTooltip, type ("num" or "bool")
         String[][] configs = {
-            {"MaxHunger", "Max Hunger", String.valueOf(config.getMaxHunger()), "Maximum hunger level the player can have."},
-            {"StarvationTickRate", "Starvation Tick Rate", String.valueOf(config.getStarvationTickRate()), "How often (in seconds) hunger decreases."},
-            {"StarvationPerTick", "Starvation Per Tick", String.valueOf(config.getStarvationPerTick()), "Amount of hunger lost per tick."},
-            {"StarvationDamage", "Starvation Damage", String.valueOf(config.getStarvationDamage()), "Damage taken when hunger reaches zero."},
-            {"HungryThreshold", "Hungry Threshold", String.valueOf(config.getHungryThreshold()), "Hunger level where warnings start appearing."},
-            {"BlockBreakHungerCost", "Block Break Hunger Cost", String.valueOf(config.getBlockBreakHungerCost()), "Hunger consumed when breaking blocks."},
-            {"JumpHungerCost", "Jump Hunger Cost", String.valueOf(config.getJumpHungerCost()), "Hunger consumed when jumping."},
-            {"MaxThirst", "Max Thirst", String.valueOf(config.getMaxThirst()), "Maximum thirst level the player can have."},
-            {"ThirstDecayRate", "Thirst Decay Rate", String.valueOf(config.getThirstDecayRate()), "Amount of thirst lost per tick."},
-            {"SprintThirstMultiplier", "Sprint Thirst Multiplier", String.valueOf(config.getSprintThirstMultiplier()), "Multiplier applied to thirst decay when sprinting."},
-            {"ThirstDamage", "Thirst Damage", String.valueOf(config.getThirstDamage()), "Damage taken when thirst reaches zero."},
-            {"ThirstyThreshold", "Thirsty Threshold", String.valueOf(config.getThirstyThreshold()), "Thirst level where warnings start appearing."},
-            {"StarvationStaminaModifier", "Stamina Modifier", String.valueOf(config.getStarvationStaminaModifier()), "How much stamina depletion affects hunger decay."},
-            {"IdlePauseEnabled", "Idle Pause Enabled", String.valueOf(config.isIdlePauseEnabled()), "Pause hunger/thirst when standing still."},
-            {"IdlePauseSeconds", "Idle Pause Time (s)", String.valueOf(config.getIdlePauseSeconds()), "Time in seconds to wait before pausing decay."}
+            {"MaxHunger", "Max Hunger", String.valueOf(config.getMaxHunger()), "Maximum hunger level the player can have.", "num"},
+            {"StarvationTickRate", "Starvation Tick Rate", String.valueOf(config.getStarvationTickRate()), "How often (in seconds) hunger decreases.", "num"},
+            {"StarvationPerTick", "Starvation Per Tick", String.valueOf(config.getStarvationPerTick()), "Amount of hunger lost per tick.", "num"},
+            {"StarvationDamage", "Starvation Damage", String.valueOf(config.getStarvationDamage()), "Damage taken when hunger reaches zero.", "num"},
+            {"HungryThreshold", "Hungry Threshold", String.valueOf(config.getHungryThreshold()), "Hunger level where warnings start appearing.", "num"},
+            {"BlockBreakHungerCost", "Block Break Hunger Cost", String.valueOf(config.getBlockBreakHungerCost()), "Hunger consumed when breaking blocks.", "num"},
+            {"JumpHungerCost", "Jump Hunger Cost", String.valueOf(config.getJumpHungerCost()), "Hunger consumed when jumping.", "num"},
+            {"MaxThirst", "Max Thirst", String.valueOf(config.getMaxThirst()), "Maximum thirst level the player can have.", "num"},
+            {"ThirstDecayRate", "Thirst Decay Rate", String.valueOf(config.getThirstDecayRate()), "Amount of thirst lost per tick.", "num"},
+            {"SprintThirstMultiplier", "Sprint Thirst Multiplier", String.valueOf(config.getSprintThirstMultiplier()), "Multiplier applied to thirst decay when sprinting.", "num"},
+            {"ThirstDamage", "Thirst Damage", String.valueOf(config.getThirstDamage()), "Damage taken when thirst reaches zero.", "num"},
+            {"ThirstyThreshold", "Thirsty Threshold", String.valueOf(config.getThirstyThreshold()), "Thirst level where warnings start appearing.", "num"},
+            {"StarvationStaminaModifier", "Stamina Modifier", String.valueOf(config.getStarvationStaminaModifier()), "How much stamina depletion affects hunger decay.", "num"},
+            {"WellFedEnabled", "Well-Fed Buffs Enabled", String.valueOf(config.isWellFedEnabled()), "Enable Nourished (HP regen) and Hydrated (Stamina regen) buffs.", "bool"},
+            {"WellFedShowIcons", "Show Well-Fed Icons", String.valueOf(config.isWellFedShowIcons()), "Show status icons for Nourished and Hydrated on HUD (false keeps regen hidden).", "bool"},
+            {"WellFedThreshold", "Well-Fed Threshold", String.valueOf(config.getWellFedThreshold()), "Hunger/thirst level required to activate Well-Fed regen buffs.", "num"},
+            {"IdlePauseEnabled", "Idle Pause Enabled", String.valueOf(config.isIdlePauseEnabled()), "Pause hunger/thirst when standing still.", "bool"},
+            {"IdlePauseSeconds", "Idle Pause Time (s)", String.valueOf(config.getIdlePauseSeconds()), "Time in seconds to wait before pausing decay.", "num"}
         };
 
         for (int i = 0; i < configs.length; i++) {
@@ -496,24 +504,87 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             String label = tr(language, "easyhunger.ui.cfg." + key + ".label", configs[i][1]);
             String value = configs[i][2];
             String tooltip = tr(language, "easyhunger.ui.cfg." + key + ".tip", configs[i][3]);
+            boolean isBool = "bool".equals(configs[i][4]);
 
             String selector = "#ConfigList[" + i + "]";
-            cmd.append("#ConfigList", "Pages/ConfigEntry.ui");
 
-            cmd.set(selector + " #ConfigLabel.Text", label);
-            cmd.set(selector + " #ConfigValue.Value", value);
-            cmd.set(selector + ".TooltipText", tooltip);
+            if (isBool) {
+                boolean current = Boolean.parseBoolean(value);
+                cmd.append("#ConfigList", "Pages/ConfigEntryToggle.ui");
 
-            evt.addEventBinding(
-                CustomUIEventBindingType.ValueChanged,
-                selector + " #ConfigValue",
-                new EventData()
-                    .append("Action", "setConfig")
+                cmd.set(selector + " #ConfigLabel.Text", label);
+                cmd.set(selector + ".TooltipText", tooltip);
+                cmd.set(selector + " #ToggleOn.Text", onText);
+                cmd.set(selector + " #ToggleOff.Text", offText);
+                cmd.set(selector + " #ToggleOn.Visible", current);
+                cmd.set(selector + " #ToggleOff.Visible", !current);
+
+                EventData toggleData = new EventData()
+                    .append("Action", "toggleConfig")
                     .append("ConfigKey", key)
-                    .append("@Value", selector + " #ConfigValue.Value"),
-                false
-            );
+                    .append("Index", String.valueOf(i));
+
+                evt.addEventBinding(CustomUIEventBindingType.Activating, selector + " #ToggleOn", toggleData, false);
+                evt.addEventBinding(CustomUIEventBindingType.Activating, selector + " #ToggleOff", toggleData, false);
+            } else {
+                cmd.append("#ConfigList", "Pages/ConfigEntry.ui");
+
+                cmd.set(selector + " #ConfigLabel.Text", label);
+                cmd.set(selector + " #ConfigValue.Value", value);
+                cmd.set(selector + ".TooltipText", tooltip);
+
+                evt.addEventBinding(
+                    CustomUIEventBindingType.ValueChanged,
+                    selector + " #ConfigValue",
+                    new EventData()
+                        .append("Action", "setConfig")
+                        .append("ConfigKey", key)
+                        .append("@Value", selector + " #ConfigValue.Value"),
+                    false
+                );
+            }
         }
+    }
+
+    private void handleToggleConfig(ConfigEventData data) {
+        if (data.configKey == null || data.index == null) return;
+
+        var config = EasyHunger.get().getConfig();
+        String key = data.configKey;
+        String lang = playerRef.getLanguage();
+        String displayKey = tr(lang, "easyhunger.ui.cfg." + key + ".label", key);
+        boolean newVal;
+
+        switch (key) {
+            case "WellFedEnabled":
+                newVal = !config.isWellFedEnabled();
+                config.setWellFedEnabled(newVal);
+                break;
+            case "WellFedShowIcons":
+                newVal = !config.isWellFedShowIcons();
+                config.setWellFedShowIcons(newVal);
+                break;
+            case "IdlePauseEnabled":
+                newVal = !config.isIdlePauseEnabled();
+                config.setIdlePauseEnabled(newVal);
+                break;
+            default:
+                playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.unknownKey", "Unknown config key: {0}", key)));
+                return;
+        }
+
+        EasyHunger.get().saveConfig();
+
+        UICommandBuilder cmd = new UICommandBuilder();
+        String selector = "#ConfigList[" + data.index + "]";
+        cmd.set(selector + " #ToggleOn.Visible", newVal);
+        cmd.set(selector + " #ToggleOff.Visible", !newVal);
+        sendUpdate(cmd, new UIEventBuilder(), false);
+
+        String stateText = newVal
+            ? tr(lang, "easyhunger.ui.toggle.on", "ON")
+            : tr(lang, "easyhunger.ui.toggle.off", "OFF");
+        playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.configUpdated", "Config updated: {0} = {1}", displayKey, stateText)));
     }
 
     private void handleAdd(ConfigEventData data) {
@@ -627,6 +698,12 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
                     break;
                 case "StarvationStaminaModifier":
                     config.setStarvationStaminaModifier(Float.parseFloat(valueStr));
+                    break;
+                case "WellFedEnabled":
+                    config.setWellFedEnabled(Boolean.parseBoolean(valueStr));
+                    break;
+                case "WellFedShowIcons":
+                    config.setWellFedShowIcons(Boolean.parseBoolean(valueStr));
                     break;
                 case "WellFedThreshold":
                     config.setWellFedThreshold(Float.parseFloat(valueStr));

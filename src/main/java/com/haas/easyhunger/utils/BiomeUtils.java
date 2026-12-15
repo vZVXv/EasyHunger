@@ -5,9 +5,9 @@ import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.worldgen.IWorldGen;
-import com.hypixel.hytale.server.worldgen.biome.Biome;
-import com.hypixel.hytale.server.worldgen.chunk.ChunkGenerator;
-import com.hypixel.hytale.server.worldgen.chunk.ZoneBiomeResult;
+import com.hypixel.hytale.builtin.worldgen.biome.Biome;
+import com.hypixel.hytale.builtin.worldgen.chunk.ChunkGenerator;
+import com.hypixel.hytale.builtin.worldgen.chunk.ZoneBiomeResult;
 import com.hypixel.hytale.component.Holder;
 
 import javax.annotation.Nullable;

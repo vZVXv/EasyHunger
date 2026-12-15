@@ -90,10 +90,8 @@ public class EasyHunger extends JavaPlugin {
         entityStoreRegistry.registerSystem(com.haas.easyhunger.systems.EasyThirstSystem.create());
         
         // register well fed regeneration system
-        if (this.config.get().isWellFedEnabled()) {
-            entityStoreRegistry.registerSystem(WellFedSystem.create());
-            logInfo("WellFed regeneration system enabled (threshold: " + this.config.get().getWellFedThreshold() + "%)");
-        }
+        entityStoreRegistry.registerSystem(WellFedSystem.create());
+        logInfo("WellFed regeneration system registered (enabled: " + this.config.get().isWellFedEnabled() + ", icons: " + this.config.get().isWellFedShowIcons() + ", threshold: " + this.config.get().getWellFedThreshold() + ")");
 
         // Interactions
         final var interactionRegistry = this.getCodecRegistry(Interaction.CODEC);
@@ -123,6 +121,7 @@ public class EasyHunger extends JavaPlugin {
 
         // Register version info command (/ehversion)
         this.getCommandRegistry().registerCommand(new com.haas.easyhunger.commands.EhVersionCommand());
+        this.getCommandRegistry().registerCommand(new com.haas.easyhunger.commands.EhDebugCommand());
 
 
         // Try to prune recipes immediately, but also plan for a delayed pruning if needed

@@ -22,41 +22,37 @@ import java.lang.reflect.Field;
 
 /**
  * System that applies regeneration buffs based on hunger and thirst levels.
- * - Nourished (Health regen) when hunger >= threshold
- * - Hydrated (Stamina regen) when thirst >= threshold
+ * Reads WellFedEnabled, WellFedShowIcons, and WellFedThreshold dynamically from config.
  */
 public class WellFedSystem extends EntityTickingSystem<EntityStore> {
-    
-    private final float wellFedThreshold;
+
     private final float tickRate;
-    
-    // Effect IDs
-    public static final String NOURISHED_EFFECT_ID = "Nourished";  // Health regen from food
-    public static final String HYDRATED_EFFECT_ID = "Hydrated";    // Stamina regen from water
-    
+
+    public static final String NOURISHED_EFFECT_ID = "Nourished";
+    public static final String NOURISHED_HIDDEN_EFFECT_ID = "NourishedHidden";
+    public static final String HYDRATED_EFFECT_ID = "Hydrated";
+    public static final String HYDRATED_HIDDEN_EFFECT_ID = "HydratedHidden";
+
     private EntityEffect nourishedEffect;
+    private EntityEffect nourishedHiddenEffect;
     private EntityEffect hydratedEffect;
+    private EntityEffect hydratedHiddenEffect;
     private boolean effectsLoaded = false;
-    
-    private WellFedSystem(float wellFedThreshold, float tickRate) {
-        this.wellFedThreshold = wellFedThreshold;
+
+    private WellFedSystem(float tickRate) {
         this.tickRate = tickRate;
     }
-    
+
     public static WellFedSystem create() {
-        EasyHungerConfig conf = EasyHunger.get().getConfig();
-        return new WellFedSystem(
-            conf.getWellFedThreshold(),
-            1.0f // Check every 1 second
-        );
+        return new WellFedSystem(1.0f);
     }
-    
+
     @Nullable
     @Override
     public SystemGroup<EntityStore> getGroup() {
         return DamageModule.get().getGatherDamageGroup();
     }
-    
+
     @Nonnull
     @Override
     public Query<EntityStore> getQuery() {
@@ -69,7 +65,7 @@ public class WellFedSystem extends EntityTickingSystem<EntityStore> {
             Query.not(Invulnerable.getComponentType())
         );
     }
-    
+
     @Override
     public void tick(
         float dt,
@@ -78,66 +74,82 @@ public class WellFedSystem extends EntityTickingSystem<EntityStore> {
         @Nonnull Store<EntityStore> store,
         @Nonnull CommandBuffer<EntityStore> commandBuffer
     ) {
-        // Load effects on first tick
         if (!effectsLoaded) {
             nourishedEffect = EntityEffect.getAssetMap().getAsset(NOURISHED_EFFECT_ID);
+            nourishedHiddenEffect = EntityEffect.getAssetMap().getAsset(NOURISHED_HIDDEN_EFFECT_ID);
             hydratedEffect = EntityEffect.getAssetMap().getAsset(HYDRATED_EFFECT_ID);
+            hydratedHiddenEffect = EntityEffect.getAssetMap().getAsset(HYDRATED_HIDDEN_EFFECT_ID);
             effectsLoaded = true;
-            
-            if (nourishedEffect != null) {
-                EasyHunger.logInfo("Nourished effect loaded: " + NOURISHED_EFFECT_ID);
-            } else {
-                EasyHunger.logInfo("Nourished effect NOT FOUND: " + NOURISHED_EFFECT_ID);
-            }
-            if (hydratedEffect != null) {
-                EasyHunger.logInfo("Hydrated effect loaded: " + HYDRATED_EFFECT_ID);
-            } else {
-                EasyHunger.logInfo("Hydrated effect NOT FOUND: " + HYDRATED_EFFECT_ID);
-            }
         }
-        
+
         HungerComponent hunger = archetypeChunk.getComponent(index, HungerComponent.getComponentType());
         ThirstComponent thirst = archetypeChunk.getComponent(index, ThirstComponent.getComponentType());
         if (hunger == null || thirst == null) return;
-        
-        // Track elapsed time for tick rate
+
         hunger.addWellFedElapsedTime(dt);
         if (hunger.getWellFedElapsedTime() < this.tickRate) return;
         hunger.resetWellFedElapsedTime();
-        
-        // Compare against absolute threshold (like HungryThreshold)
-        // Example: if threshold=45 and maxHunger=50, buff activates at 45+ hunger
-        float hungerLevel = hunger.getHungerLevel();
-        float thirstLevel = thirst.getThirstLevel();
-        
-        boolean shouldBeNourished = hungerLevel >= wellFedThreshold;
-        boolean shouldBeHydrated = thirstLevel >= wellFedThreshold;
-        
+
+        EasyHungerConfig conf = EasyHunger.get().getConfig();
+        boolean enabled = conf.isWellFedEnabled();
+        boolean showIcons = conf.isWellFedShowIcons();
+        float threshold = conf.getWellFedThreshold();
+
+        boolean shouldBeNourished = enabled && hunger.getHungerLevel() >= threshold;
+        boolean shouldBeHydrated = enabled && conf.isThirstEnabled() && thirst.getThirstLevel() >= threshold;
+
         Ref<EntityStore> ref = archetypeChunk.getReferenceTo(index);
         EffectControllerComponent effectController = commandBuffer.getComponent(ref, EffectControllerComponent.getComponentType());
         if (effectController == null) return;
-        
-        // Handle Nourished effect (Health regen from food)
-        if (nourishedEffect != null) {
-            boolean hasNourished = hasEffect(effectController, NOURISHED_EFFECT_ID);
-            if (shouldBeNourished && !hasNourished) {
-                effectController.addEffect(ref, nourishedEffect, commandBuffer);
-            } else if (!shouldBeNourished && hasNourished) {
-                removeEffect(ref, commandBuffer, effectController, NOURISHED_EFFECT_ID);
-            }
+
+        syncEffect(
+            ref, commandBuffer, effectController,
+            shouldBeNourished, showIcons,
+            NOURISHED_EFFECT_ID, nourishedEffect,
+            NOURISHED_HIDDEN_EFFECT_ID, nourishedHiddenEffect
+        );
+
+        syncEffect(
+            ref, commandBuffer, effectController,
+            shouldBeHydrated, showIcons,
+            HYDRATED_EFFECT_ID, hydratedEffect,
+            HYDRATED_HIDDEN_EFFECT_ID, hydratedHiddenEffect
+        );
+    }
+
+    private void syncEffect(
+        Ref<EntityStore> ref,
+        CommandBuffer<EntityStore> commandBuffer,
+        EffectControllerComponent effectController,
+        boolean shouldBeActive,
+        boolean showIcons,
+        String visibleId,
+        @Nullable EntityEffect visibleEffect,
+        String hiddenId,
+        @Nullable EntityEffect hiddenEffect
+    ) {
+        boolean hasVisible = hasEffect(effectController, visibleId);
+        boolean hasHidden = hasEffect(effectController, hiddenId);
+
+        if (!shouldBeActive) {
+            if (hasVisible) removeEffect(ref, commandBuffer, effectController, visibleId);
+            if (hasHidden) removeEffect(ref, commandBuffer, effectController, hiddenId);
+            return;
         }
-        
-        // Handle Hydrated effect (Stamina regen from water)
-        if (hydratedEffect != null) {
-            boolean hasHydrated = hasEffect(effectController, HYDRATED_EFFECT_ID);
-            if (shouldBeHydrated && !hasHydrated) {
-                effectController.addEffect(ref, hydratedEffect, commandBuffer);
-            } else if (!shouldBeHydrated && hasHydrated) {
-                removeEffect(ref, commandBuffer, effectController, HYDRATED_EFFECT_ID);
+
+        if (showIcons) {
+            if (hasHidden) removeEffect(ref, commandBuffer, effectController, hiddenId);
+            if (!hasVisible && visibleEffect != null) {
+                effectController.addEffect(ref, visibleEffect, commandBuffer);
+            }
+        } else {
+            if (hasVisible) removeEffect(ref, commandBuffer, effectController, visibleId);
+            if (!hasHidden && hiddenEffect != null) {
+                effectController.addEffect(ref, hiddenEffect, commandBuffer);
             }
         }
     }
-    
+
     private boolean hasEffect(EffectControllerComponent effectController, String effectId) {
         ActiveEntityEffect[] effects = effectController.getAllActiveEntityEffects();
         if (effects != null) {
@@ -147,18 +159,18 @@ public class WellFedSystem extends EntityTickingSystem<EntityStore> {
         }
         return false;
     }
-    
+
     private boolean isEffect(ActiveEntityEffect effect, String effectId) {
         try {
             Field f = ActiveEntityEffect.class.getDeclaredField("entityEffectId");
             f.setAccessible(true);
             String id = (String) f.get(effect);
-            return id.equals(effectId);
+            return effectId.equals(id);
         } catch (NoSuchFieldException | IllegalAccessException e) {
             return false;
         }
     }
-    
+
     private void removeEffect(Ref<EntityStore> ref, ComponentAccessor<EntityStore> accessor, EffectControllerComponent effectController, String effectId) {
         ActiveEntityEffect[] effects = effectController.getAllActiveEntityEffects();
         if (effects != null) {
