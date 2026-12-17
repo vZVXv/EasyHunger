@@ -1,0 +1,133 @@
+
+---
+## What's New in 1.2.9 (Revived)
+
+### Direct Water Drinking (Hello gorion922 )
+
+- **Drink straight from water blocks:** Crouch with an empty hand while looking at water to display a color-coded HUD prompt above the stamina bar, then press **F** to take a sip (+6 thirst, 1.2s cooldown, with drinking SFX).
+
+- **Reliable input detection on 0.8.2:** Captures empty-hand F (InteractionType.Use) via inbound SyncInteractionChains packet handling and PlayerInteractEvent.
+
+### Water Purity & Escalating Poisoning
+
+- **6 Water Types** for Waterskins and Water Bowls (implemented as item states with existing durability preserved):
+
+- **Boiled Water** — 0% risk (Campfire, Furnace, Well; fully compatible with existing filled containers).
+
+- **Spring Water** — 0% risk (underground water at Y <= 85, excluding ocean biomes).
+
+- **River / Lake Water** — 20% poison risk (River, Lake, Oasis, Glacier, Frozen, Hotsprings).
+
+- **Raw Water** — 35% poison risk (other surface biomes).
+
+- **Swamp Water** — 80% poison risk (Swamp).
+
+- **Salt Water** — undrinkable (Ocean, Kelp, Reef, Trench): drains thirst (-3) and applies Dehydrated.
+
+- **Escalating Poisoning (Stages I → II → III):** Added WaterPoison_T1, WaterPoison_T2, and WaterPoison_T3 debuffs with increasing poison damage, duration, and movement penalties (sprint disabled at Stage II+). Repeated contaminated sips upgrade the active stage.
+
+### Boiling & Distillation
+
+- **Campfire & Furnace recipes:** River, Raw, and Swamp water in Waterskins and Water Bowls can be purified into Boiled Water in a **Campfire** or **Furnace**.
+
+- **Furnace-only desalination:** Salt water can only be distilled into Boiled Water in a **Furnace**.
+
+- **Exact sip preservation (BoilDurabilitySystem):** Boiling partially used containers preserves their exact remaining durability/sips instead of refilling them to max.
+
+### Redesigned /ehconfig & Localization
+
+- **5 color-coded Config sections:** Reorganized settings into **Hunger**, **Thirst**, **Water & Purity**, **Well-Fed Buffs**, and **AFK / Idle Pause** cards.
+
+- **New config options:**
+
+- DirectDrinkEnabled (default: ON)
+
+- WaterPurityEnabled (default: ON)
+
+- ShowWaterPoisonChance (default: OFF — toggles exact % risk display in HUD prompts and refill messages)
+
+- SpringWaterMaxY (default: 85)
+
+- Updated **English (en-US)**, **Russian (ru-RU)**, and **Portuguese (pt-BR)** translations for all new items, UI sections, prompts, and messages.
+
+- Extended /ehdebug with live water settings, looked-at water classification/coordinates, and input diagnostics.
+
+---
+## What's New in 1.2.8 (Revived)
+
+### Hytale 0.8.2 Compatibility
+
+- Updated manifest.json target ServerVersion to ^0.8.2.
+
+- Fixed biome detection on Hytale 0.8.2 by migrating BiomeUtils worldgen imports from com.hypixel.hytale.server.worldgen to com.hypixel.hytale.builtin.worldgen, keeping biome-based hunger and thirst modifiers working properly.
+
+- Updated /ehversion to report 1.2.8.
+
+### New Admin Diagnostics (/ehdebug)
+
+- Added the /ehdebug command (requires easyhunger.debug permission) to inspect live mod state directly in chat:
+
+- Environment & WorldGen: HUD mode, game mode, client language, world name, player coordinates, world seed, and active IWorldGen class.
+
+- Biome & Modifiers: Detected biome name/ID, zone, lookup status, active hunger/thirst multipliers, and matched BiomeModifiersConfig keyword rules.
+
+- Drain & Flags: Current hunger, thirst, and stamina values, base vs. effective drain per tick, tick rate, AFK idle timers, sleep pause, safe-zone, and invulnerability flags.
+
+- Effects & Held Item: Well-Fed settings, effect asset checks (Nourished, Hydrated, and hidden variants), active entity effects, and configured food/drink values for the item in hand.
+---
+
+## What's New in 1.2.7 (Revived)
+
+### Well-Fed Buff Controls (Live Config)
+
+- **Well-Fed Buffs Enabled (WellFedEnabled):** Added a live toggle in /ehconfig to completely enable or disable the **Nourished** (Health regen) and **Hydrated** (Stamina regen) buffs without restarting the world.
+
+- **Show Well-Fed Icons (WellFedShowIcons):** Added a live toggle to hide the persistent Nourished and Hydrated HUD status icons while keeping the regeneration buffs active in the background (NourishedHidden / HydratedHidden).
+
+- **Well-Fed Threshold (WellFedThreshold):** Exposed the threshold setting in /ehconfig (default: 35.0) so players can adjust when the regeneration buffs activate.
+
+- Updated WellFedSystem to read all Well-Fed settings dynamically at runtime and respect the ThirstEnabled setting for hydration.
+
+### /ehconfig UI & Localization
+
+- Replaced true/false text inputs for boolean settings (Well-Fed Buffs Enabled, Show Well-Fed Icons, and Idle Pause Enabled) with one-click color-coded **ON / OFF** toggle buttons.
+
+- Expanded the Config tab layout height so all settings fit cleanly in the window without unnecessary scrolling.
+
+- Added full translations for the new settings, tooltips, and toggle buttons in **English (en-US)**, **Russian (ru-RU)**, and **Portuguese (pt-BR)**.
+
+---
+
+## What's New in 1.2.6 (Revived)
+
+### Balance Changes (New Worlds / Default Config)
+
+- Reduced default passive hunger decay (StarvationPerTick) from 0.04 to 0.03.
+
+- Reduced default passive thirst decay (ThirstDecayRate) from 0.05 to 0.04.
+
+- Note: Existing worlds keep their saved HungerConfig.json values; you can adjust them anytime via /ehconfig.
+
+### Localization & UI Improvements
+
+- Added full localization support for the /ehconfig configuration panel (tabs, filters, search, config labels, tooltips, inventory hints, and chat feedback messages) in **English (en-US)**, **Russian (ru-RU)**, and **Portuguese (pt-BR)**.
+
+- Improved localized display names for the Waterskin and Water Bowl inside the Drinks tab.
+
+- Widened tab buttons and config labels to prevent text clipping across languages.
+---
+
+## What's New in 1.2.5 (Revived)
+
+- Hytale 0.7.7 Compatibility: Migrated to the native 0.7.7 multi-HUD API (addCustomHud), JOML vector math, ECS InventoryChangeEvent, and SemVer manifest range (^0.7.7).
+
+- No External HUD Dependency Needed: Uses Hytale's built-in multi-HUD system cleanly out of the box.
+
+- Vanilla-Matched Eating Timings: Standardized T1/T2/T3 food consumption timings to 2.5s.
+
+- Bucket Bug Fix: Removed vanilla water buckets from drink detection so pouring water on the ground no longer restores thirst.
+
+- Localization Fixes: Fixed missing translation key warnings for container templates.
+
+---
+
