@@ -1,0 +1,72 @@
+$C = "../Common.ui";
+
+$C.@PageOverlay {
+
+  $C.@Container {
+    Anchor: (Width: 560, Height: 480);
+
+    #Title {
+      Group {
+        $C.@Title {
+          @Text = "EASYHUNGER - WATER FILTER";
+        }
+      }
+    }
+
+    #Content {
+      LayoutMode: Top;
+      Padding: (Horizontal: 16, Top: 10, Bottom: 14);
+
+      Group #FilterInfoBar {
+        Anchor: (Height: 34, Bottom: 8);
+        LayoutMode: Left;
+        Background: (Color: #113636(0.95));
+        OutlineColor: #0d9488;
+        OutlineSize: 1;
+        Padding: (Horizontal: 10);
+
+        Group { Anchor: (Width: 4, Height: 16, Right: 8, Vertical: 0); Background: (Color: #2dd4bf); }
+
+        Label #FilterCountLabel {
+          Text: "Filters: 0";
+          Style: (FontSize: 12, TextColor: #5eead4, RenderBold: true, VerticalAlignment: Center);
+        }
+
+        Label { FlexWeight: 1; }
+
+        Label #FilterLossLabel {
+          Text: "Loss: -3 sips";
+          Style: (FontSize: 11, TextColor: #fbbf24, RenderBold: true, VerticalAlignment: Center);
+        }
+      }
+
+      Label #SubtitleLabel {
+        Text: "Select a Waterskin to purify (River / Raw water only):";
+        Style: (FontSize: 11, TextColor: #96a9be, VerticalAlignment: Center);
+        Anchor: (Height: 20, Bottom: 6);
+      }
+
+      Group #TargetList {
+        Anchor: (Height: 315, Bottom: 10);
+        LayoutMode: TopScrolling;
+        Background: (Color: #0a0f17(0.55));
+        OutlineColor: #1f3340;
+        OutlineSize: 1;
+        Padding: (Full: 6);
+        ScrollbarStyle: $C.@DefaultScrollbarStyle;
+      }
+
+      Group #FooterRow {
+        Anchor: (Height: 32);
+        LayoutMode: Center;
+
+        $C.@TextButton #CloseButton {
+          Text: "CLOSE";
+          Anchor: (Width: 140, Height: 28);
+        }
+      }
+    }
+  }
+}
+
+$C.@BackButton {}

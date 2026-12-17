@@ -75,7 +75,7 @@ public class EhDebugCommand extends AbstractPlayerCommand {
         // 1. Environment & HUD
         String hudMode = detectHudMode();
         String worldName = safeWorldName(world);
-        send(context, "=== [EasyHunger Debug v1.2.9] ===");
+        send(context, "=== [EasyHunger Debug v1.3.0] ===");
         send(context, "Env: HUD=" + hudMode
                 + " | Mode=" + player.getGameMode()
                 + " | Lang=" + playerRef.getLanguage()

@@ -1,0 +1,48 @@
+$C = "../Common.ui";
+
+Group {
+  LayoutMode: Left;
+  Anchor: (Height: 50, Bottom: 5);
+  Background: (Color: #11222b(0.92));
+  OutlineColor: #1e4b52;
+  OutlineSize: 1;
+  Padding: (Top: 5, Bottom: 5, Left: 10, Right: 10);
+
+  ItemIcon #ItemIcon {
+    Anchor: (Width: 36, Height: 36, Vertical: 0);
+    Visible: true;
+  }
+
+  Group { Anchor: (Width: 10); }
+
+  Group {
+    LayoutMode: Top;
+    Anchor: (Width: 265, Vertical: 0);
+
+    Label #ItemName {
+      Text: "Waterskin";
+      Style: (FontSize: 12, TextColor: #e2ecf5, RenderBold: true, VerticalAlignment: Center);
+      Anchor: (Height: 19);
+    }
+
+    Label #SlotInfo {
+      Text: "Hotbar #1  |  10/10 -> 7/10";
+      Style: (FontSize: 11, TextColor: #5eead4, VerticalAlignment: Center);
+      Anchor: (Height: 17);
+    }
+  }
+
+  Label { FlexWeight: 1; }
+
+  TextButton #PurifyButton {
+    Text: "PURIFY";
+    Anchor: (Width: 112, Height: 28, Vertical: 0);
+    Background: (Color: #134e4a);
+    OutlineColor: #2dd4bf;
+    OutlineSize: 1;
+    Style: TextButtonStyle(
+      Default: (LabelStyle: (FontSize: 11, TextColor: #99f6e4, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center)),
+      Hovered: (Background: (Color: #0f766e), LabelStyle: (FontSize: 11, TextColor: #ffffff, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center))
+    );
+  }
+}

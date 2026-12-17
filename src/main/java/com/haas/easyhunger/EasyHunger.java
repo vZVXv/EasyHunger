@@ -89,6 +89,8 @@ public class EasyHunger extends JavaPlugin {
         // register thirst system
         entityStoreRegistry.registerSystem(com.haas.easyhunger.systems.EasyThirstSystem.create());
         entityStoreRegistry.registerSystem(com.haas.easyhunger.systems.DirectDrinkSystem.create());
+        entityStoreRegistry.registerSystem(new com.haas.easyhunger.systems.FilterDurabilitySystem.Pre());
+        entityStoreRegistry.registerSystem(new com.haas.easyhunger.systems.FilterDurabilitySystem.Post());
         this.getChunkStoreRegistry().registerSystem(new com.haas.easyhunger.systems.BoilDurabilitySystem());
         
         // register well fed regeneration system
@@ -104,6 +106,7 @@ public class EasyHunger extends JavaPlugin {
         interactionRegistry.register("EasyHunger_FailedFeeding", com.haas.easyhunger.interactions.FailedFeedingInteraction.class, com.haas.easyhunger.interactions.FailedFeedingInteraction.CODEC);
         interactionRegistry.register("EasyHunger_StartDrinking", com.haas.easyhunger.interactions.StartDrinkingInteraction.class, com.haas.easyhunger.interactions.StartDrinkingInteraction.CODEC);
         interactionRegistry.register("EasyHunger_FailedDrinking", com.haas.easyhunger.interactions.FailedDrinkingInteraction.class, com.haas.easyhunger.interactions.FailedDrinkingInteraction.CODEC);
+        interactionRegistry.register("EasyHunger_OpenWaterFilter", com.haas.easyhunger.interactions.OpenWaterFilterInteraction.class, com.haas.easyhunger.interactions.OpenWaterFilterInteraction.CODEC);
 
         // setup hunger component and hud on player join
         this.getEventRegistry().registerGlobal(PlayerReadyEvent.class, EasyHungerPlayerReady::handle);
@@ -129,12 +132,15 @@ public class EasyHunger extends JavaPlugin {
 
 
         // Try to prune recipes immediately, but also plan for a delayed pruning if needed
+        com.haas.easyhunger.utils.WaterPurityRecipeManager.register(this);
         this.pruneRecipes();
     }
 
     @Override
     protected void start() {
         super.start();
+        com.haas.easyhunger.utils.WaterPurityRecipeManager.onServerStart();
+        this.pruneRecipes();
         
         // Grant permissions to adventure and creative players for basic commands
         final Set<String> playerPermissions = Set.of(
@@ -181,6 +187,10 @@ public class EasyHunger extends JavaPlugin {
         } catch (Exception e) {
             LOGGER.at(java.util.logging.Level.SEVERE).log("Failed to robustly prune Waterskin recipes", e);
         }
+    }
+
+    public void syncWaterPurityRecipes() {
+        com.haas.easyhunger.utils.WaterPurityRecipeManager.syncWithConfigAsync();
     }
 
     public void saveConfig() {

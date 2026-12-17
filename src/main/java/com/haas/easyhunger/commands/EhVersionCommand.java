@@ -37,7 +37,7 @@ public class EhVersionCommand extends AbstractPlayerCommand {
             return;
         }
 
-        String version = "1.2.9";
+        String version = "1.3.0";
 
         // Detect HUD mode
         String hudMode;

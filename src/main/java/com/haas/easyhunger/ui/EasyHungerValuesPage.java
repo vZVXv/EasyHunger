@@ -601,6 +601,9 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         }
 
         EasyHunger.get().saveConfig();
+        if ("WaterPurityEnabled".equals(key)) {
+            EasyHunger.get().syncWaterPurityRecipes();
+        }
 
         UICommandBuilder cmd = new UICommandBuilder();
         String selector = data.index.startsWith("#") ? data.index : ("#ConfigList[" + data.index + "]");
@@ -758,6 +761,9 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             }
 
             EasyHunger.get().saveConfig();
+        if ("WaterPurityEnabled".equals(key)) {
+            EasyHunger.get().syncWaterPurityRecipes();
+        }
             playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.configUpdated", "Config updated: {0} = {1}", displayKey, valueStr)));
 
         } catch (NumberFormatException e) {

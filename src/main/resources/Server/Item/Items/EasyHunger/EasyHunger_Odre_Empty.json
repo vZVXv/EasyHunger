@@ -34,11 +34,10 @@
                        "Items.Survival"
                    ],
     "Recipe":  {
-                   "TimeSeconds":  2,
                    "Input":  [
                                  {
                                      "ItemId":  "Ingredient_Leather_Light",
-                                     "Quantity":  1
+                                     "Quantity":  3
                                  },
                                  {
                                      "ItemId":  "Ingredient_Fibre",
@@ -48,17 +47,10 @@
                    "BenchRequirement":  [
                                             {
                                                 "Type":  "Crafting",
+                                                "Id":  "Fieldcraft",
                                                 "Categories":  [
-                                                                   "Workbench_Survival"
-                                                               ],
-                                                "Id":  "Workbench"
-                                            },
-                                            {
-                                                "Type":  "Crafting",
-                                                "Categories":  [
-                                                                   "Jax_Workbench_Survival"
-                                                               ],
-                                                "Id":  "Jax_Workbench"
+                                                                   "EasyHunger_Water"
+                                                               ]
                                             }
                                         ],
                    "OutputQuantity":  1

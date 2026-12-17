@@ -1,0 +1,65 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.EasyHunger_WaterFilter.name",
+    "Description": "server.items.EasyHunger_WaterFilter.description"
+  },
+  "Categories": [
+    "Items.Survival"
+  ],
+  "Quality": "Common",
+  "Model": "Items/Consumables/FirstAid/Bandage.blockymodel",
+  "Texture": "Items/Consumables/FirstAid/Bandage_Texture.png",
+  "Interactions": {
+    "Secondary": {
+      "RequireNewClick": true,
+      "Interactions": [
+        {
+          "Type": "EasyHunger_OpenWaterFilter",
+          "Failed": "Block_Secondary"
+        }
+      ]
+    }
+  },
+  "PlayerAnimationsId": "Item",
+  "Icon": "Icons/ItemsGenerated/EasyHunger_WaterFilter.png",
+  "IconProperties": {
+    "Scale": 0.8,
+    "Rotation": [
+      27.0,
+      163.0,
+      19.0
+    ],
+    "Translation": [
+      -6.0,
+      -9.0
+    ]
+  },
+  "ItemEntity": {
+    "ParticleSystemId": null
+  },
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Ingredient_Charcoal",
+        "Quantity": 10
+      },
+      {
+        "ItemId": "Bandage_Crude",
+        "Quantity": 1
+      }
+    ],
+    "OutputQuantity": 1,
+    "BenchRequirement": [
+      {
+        "Type": "Crafting",
+        "Id": "Fieldcraft",
+        "Categories": [
+          "EasyHunger_Water"
+        ]
+      }
+    ]
+  },
+  "ItemSoundSetId": "ISS_Items_Cloth",
+  "MaxStack": 4,
+  "DropOnDeath": true
+}

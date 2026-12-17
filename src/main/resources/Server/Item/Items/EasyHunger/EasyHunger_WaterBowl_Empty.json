@@ -35,7 +35,6 @@
                        "Items.Survival"
                    ],
     "Recipe":  {
-                   "TimeSeconds":  1,
                    "Input":  [
                                  {
                                      "ItemId":  "Ingredient_Stick",
@@ -49,17 +48,10 @@
                    "BenchRequirement":  [
                                             {
                                                 "Type":  "Crafting",
+                                                "Id":  "Fieldcraft",
                                                 "Categories":  [
-                                                                   "Workbench_Survival"
-                                                               ],
-                                                "Id":  "Workbench"
-                                            },
-                                            {
-                                                "Type":  "Crafting",
-                                                "Categories":  [
-                                                                   "Jax_Workbench_Survival"
-                                                               ],
-                                                "Id":  "Jax_Workbench"
+                                                                   "EasyHunger_Water"
+                                                               ]
                                             }
                                         ],
                    "OutputQuantity":  1

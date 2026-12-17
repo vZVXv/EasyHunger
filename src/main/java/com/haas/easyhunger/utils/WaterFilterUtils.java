@@ -1,0 +1,175 @@
+package com.haas.easyhunger.utils;
+
+import com.hypixel.hytale.server.core.inventory.Inventory;
+import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Shared water filtration rules for both Fieldcraft recipes and right-click Filter UI.
+ */
+public final class WaterFilterUtils {
+
+    public static final String FILTER_ITEM_ID = "EasyHunger_WaterFilter";
+    public static final String ODRE_BASE_ID = "EasyHunger_Odre_Empty";
+    public static final double ODRE_DEFAULT_MAX_DUR = 10.0;
+    public static final double FILTER_SIP_LOSS = 3.0;
+
+    public static class EligibleTarget {
+        public final int section; // 0=hotbar, 1=storage, 2=backpack, 3=utility
+        public final short slot;
+        public final String rawItemId;
+        public final WaterPurityUtils.WaterType waterType;
+        public final double durability;
+        public final double maxDurability;
+
+        public EligibleTarget(int section, short slot, String rawItemId,
+                              WaterPurityUtils.WaterType waterType,
+                              double durability, double maxDurability) {
+            this.section = section;
+            this.slot = slot;
+            this.rawItemId = rawItemId;
+            this.waterType = waterType;
+            this.durability = durability;
+            this.maxDurability = maxDurability;
+        }
+    }
+
+    private WaterFilterUtils() {}
+
+    public static String normalizeId(@Nullable String id) {
+        if (id == null) return "";
+        return id.startsWith("*") ? id.substring(1) : id;
+    }
+
+    public static boolean isFilterItem(@Nullable String itemId) {
+        return FILTER_ITEM_ID.equals(normalizeId(itemId));
+    }
+
+    public static boolean isFilterableWaterskin(@Nullable String itemId) {
+        String norm = normalizeId(itemId);
+        return norm.equals("EasyHunger_Odre_Empty_State_Filled_River")
+                || norm.equals("EasyHunger_Odre_Empty_State_Filled_Murky");
+    }
+
+    public static double computeFilteredDurability(double currentDurability, double maxDurability) {
+        double max = maxDurability > 0 ? maxDurability : ODRE_DEFAULT_MAX_DUR;
+        return Math.max(1.0, Math.min(max, currentDurability - FILTER_SIP_LOSS));
+    }
+
+    public static ItemStack createFilteredWaterskin(double currentDurability, double fallbackMaxDur) {
+        ItemStack clean = new ItemStack(ODRE_BASE_ID, 1).withState("Filled_Water");
+        double maxDur = clean.getMaxDurability() > 0
+                ? clean.getMaxDurability()
+                : (fallbackMaxDur > 0 ? fallbackMaxDur : ODRE_DEFAULT_MAX_DUR);
+        double preserved = computeFilteredDurability(currentDurability, maxDur);
+        return clean.withMaxDurability(maxDur).withDurability(preserved);
+    }
+
+    public static List<EligibleTarget> findEligibleWaterskins(@Nullable Inventory inv) {
+        List<EligibleTarget> list = new ArrayList<>();
+        if (inv == null) return list;
+
+        for (int sec = 0; sec < 4; sec++) {
+            ItemContainer container = getSection(inv, sec);
+            if (container == null) continue;
+            short cap = container.getCapacity();
+            for (short s = 0; s < cap; s++) {
+                ItemStack stack = container.getItemStack(s);
+                if (stack == null || stack.isEmpty()) continue;
+                String rawId = stack.getItemId();
+                if (!isFilterableWaterskin(rawId)) continue;
+
+                double maxDur = stack.getMaxDurability() > 0 ? stack.getMaxDurability() : ODRE_DEFAULT_MAX_DUR;
+                double curDur = stack.getDurability() > 0 ? stack.getDurability() : maxDur;
+                list.add(new EligibleTarget(
+                        sec,
+                        s,
+                        rawId,
+                        WaterPurityUtils.fromItemId(rawId),
+                        curDur,
+                        maxDur
+                ));
+            }
+        }
+        return list;
+    }
+
+    public static int countFilters(@Nullable Inventory inv) {
+        if (inv == null) return 0;
+        int total = 0;
+        for (int sec = 0; sec < 4; sec++) {
+            ItemContainer container = getSection(inv, sec);
+            if (container == null) continue;
+            short cap = container.getCapacity();
+            for (short s = 0; s < cap; s++) {
+                ItemStack stack = container.getItemStack(s);
+                if (stack != null && !stack.isEmpty() && isFilterItem(stack.getItemId())) {
+                    total += stack.getQuantity();
+                }
+            }
+        }
+        return total;
+    }
+
+    public static boolean consumeOneFilter(@Nullable Inventory inv, int preferredSection, short preferredSlot) {
+        if (inv == null) return false;
+
+        if (preferredSection >= 0) {
+            ItemContainer pref = getSection(inv, preferredSection);
+            if (decrementSlot(pref, preferredSlot)) {
+                return true;
+            }
+        }
+
+        for (int sec = 0; sec < 4; sec++) {
+            ItemContainer container = getSection(inv, sec);
+            if (container == null) continue;
+            short cap = container.getCapacity();
+            for (short s = 0; s < cap; s++) {
+                if (decrementSlot(container, s)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean decrementSlot(@Nullable ItemContainer container, short slot) {
+        if (container == null || slot < 0 || slot >= container.getCapacity()) return false;
+        ItemStack stack = container.getItemStack(slot);
+        if (stack == null || stack.isEmpty() || !isFilterItem(stack.getItemId())) return false;
+
+        if (stack.getQuantity() > 1) {
+            var tx = container.setItemStackForSlot(slot, stack.withQuantity(stack.getQuantity() - 1));
+            return tx != null && tx.succeeded();
+        } else {
+            var tx = container.removeItemStackFromSlot(slot);
+            return tx != null && tx.succeeded();
+        }
+    }
+
+    public static int resolveSectionIndex(@Nullable Inventory inv, @Nullable ItemContainer container) {
+        if (inv == null || container == null) return -1;
+        if (container == inv.getHotbar()) return 0;
+        if (container == inv.getStorage()) return 1;
+        if (container == inv.getBackpack()) return 2;
+        if (container == inv.getUtility()) return 3;
+        return -1;
+    }
+
+    @Nullable
+    public static ItemContainer getSection(@Nullable Inventory inv, int section) {
+        if (inv == null) return null;
+        switch (section) {
+            case 0: return inv.getHotbar();
+            case 1: return inv.getStorage();
+            case 2: return inv.getBackpack();
+            case 3: return inv.getUtility();
+            default: return null;
+        }
+    }
+}

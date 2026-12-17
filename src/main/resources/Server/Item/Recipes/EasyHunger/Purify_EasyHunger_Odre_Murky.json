@@ -1,0 +1,31 @@
+{
+    "Input":  [
+                  {
+                      "ItemId":  "*EasyHunger_Odre_Empty_State_Filled_Murky",
+                      "Quantity":  1
+                  },
+                  {
+                      "ItemId":  "EasyHunger_WaterFilter",
+                      "Quantity":  1
+                  }
+              ],
+    "PrimaryOutput":  {
+                          "ItemId":  "*EasyHunger_Odre_Empty_State_Filled_Water",
+                          "Quantity":  1
+                      },
+    "Output":  [
+                   {
+                       "ItemId":  "*EasyHunger_Odre_Empty_State_Filled_Water",
+                       "Quantity":  1
+                   }
+               ],
+    "BenchRequirement":  [
+                             {
+                                 "Type":  "Crafting",
+                                 "Id":  "Fieldcraft",
+                                 "Categories":  [
+                                                    "EasyHunger_Water"
+                                                ]
+                             }
+                         ]
+}

@@ -91,10 +91,20 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
                 return;
             }
 
-            // If already filled and at max durability, fail so interaction falls through to drinking
-            if (!isEmptyContainer && heldItem.getDurability() >= heldItem.getMaxDurability()) {
-                state.state = InteractionState.Failed;
-                return;
+            boolean purityEnabled = EasyHunger.get().getConfig().isWaterPurityEnabled();
+            WaterPurityUtils.WaterType currentType = WaterPurityUtils.fromItemId(rawId);
+
+            if (!isEmptyContainer) {
+                // Already full -> fall through to drinking
+                if (heldItem.getDurability() >= heldItem.getMaxDurability()) {
+                    state.state = InteractionState.Failed;
+                    return;
+                }
+                // Never allow topping up clean/purified water from world water blocks
+                if (purityEnabled && currentType == WaterPurityUtils.WaterType.CLEAN) {
+                    state.state = InteractionState.Failed;
+                    return;
+                }
             }
 
             WaterPurityUtils.WaterHit hit = WaterPurityUtils.findLookedAtWater(world, ref, commandBuffer, 5.0f);
@@ -104,6 +114,13 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
             }
 
             WaterPurityUtils.WaterType waterType = hit.type;
+
+            // Block mixing mismatched water types into a partially filled container
+            if (!isEmptyContainer && purityEnabled && currentType != waterType) {
+                state.state = InteractionState.Failed;
+                return;
+            }
+
             ItemStack filled = new ItemStack(baseEmptyId, 1).withState(waterType.itemState);
             double maxDur = filled.getMaxDurability() > 0 ? filled.getMaxDurability() : defaultMaxDur;
             filled = filled.withMaxDurability(maxDur).withDurability(maxDur);
@@ -117,7 +134,6 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
                 }
                 context.setHeldItem(filled);
             } else {
-                // Stacked empty containers: place 1 filled in first free slot and decrement held stack
                 if (!placeInFirstEmptySlot(player, filled)) {
                     if (playerRef != null) {
                         playerRef.sendMessage(Message.raw(WaterPurityUtils.tr(
@@ -134,7 +150,7 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
                 context.setHeldItem(remainder);
             }
 
-            if (playerRef != null && EasyHunger.get().getConfig().isWaterPurityEnabled()) {
+            if (playerRef != null && purityEnabled) {
                 String lang = playerRef.getLanguage();
                 String typeName = WaterPurityUtils.getWaterTypeName(lang, waterType);
                 String msg;
@@ -142,12 +158,13 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
                     msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillSalt", "Filled: {0} water (distill in a Furnace).", typeName);
                 } else if (waterType.poisonChance <= 0.0f) {
                     msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillSafe", "Filled: {0} water (clean).", typeName);
+                } else if (EasyHunger.get().getConfig().isShowWaterPoisonChance()) {
+                    msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillRisk", "Filled: {0} water (poison risk: {1}%).", typeName, waterType.getRiskPercent());
+                } else if (baseEmptyId.equals("EasyHunger_Odre_Empty")
+                        && (waterType == WaterPurityUtils.WaterType.RIVER || waterType == WaterPurityUtils.WaterType.MURKY)) {
+                    msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillRiskNoPct", "Filled: {0} water (boil or filter to purify).", typeName);
                 } else {
-                    if (EasyHunger.get().getConfig().isShowWaterPoisonChance()) {
-                        msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillRisk", "Filled: {0} water (poison risk: {1}%).", typeName, waterType.getRiskPercent());
-                    } else {
-                        msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillRiskNoPct", "Filled: {0} water (boil to purify).", typeName);
-                    }
+                    msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillBoilOnlyNoPct", "Filled: {0} water (boil to purify).", typeName);
                 }
                 playerRef.sendMessage(Message.raw(msg));
             }

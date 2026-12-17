@@ -1,0 +1,31 @@
+{
+    "Input":  [
+                  {
+                      "ItemId":  "Ingredient_Charcoal",
+                      "Quantity":  10
+                  },
+                  {
+                      "ItemId":  "Ingredient_Bolt_Wool",
+                      "Quantity":  1
+                  }
+              ],
+    "PrimaryOutput":  {
+                          "ItemId":  "EasyHunger_WaterFilter",
+                          "Quantity":  1
+                      },
+    "Output":  [
+                   {
+                       "ItemId":  "EasyHunger_WaterFilter",
+                       "Quantity":  1
+                   }
+               ],
+    "BenchRequirement":  [
+                             {
+                                 "Type":  "Crafting",
+                                 "Id":  "Fieldcraft",
+                                 "Categories":  [
+                                                    "EasyHunger_Water"
+                                                ]
+                             }
+                         ]
+}

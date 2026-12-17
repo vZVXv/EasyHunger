@@ -24,6 +24,7 @@ public class EasyHungerPlayerReady {
 
             // Trigger recipe pruning (will only run if needed based on config)
             com.haas.easyhunger.EasyHunger.get().pruneRecipes();
+            com.haas.easyhunger.utils.WaterPurityRecipeManager.onPlayerReady();
 
             HungerComponent hungerComponent = store.ensureAndGetComponent(ref, HungerComponent.getComponentType());
             float hungerLevel = hungerComponent.getHungerLevel();

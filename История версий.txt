@@ -1,4 +1,42 @@
 
+
+
+
+## What's New in v1.3.0 (Revived)
+
+- **Portable Charcoal Water Filter:**
+
+- Added a craftable **Water Filter** (EasyHunger_WaterFilter) for purifying unsafe water on the go without needing a campfire or furnace.
+
+- Can be crafted in Fieldcraft using **10x Charcoal + 1x Scroll** or **10x Charcoal + 1x Wool Bolt**.
+
+- Stacks up to 4 and includes a durability system allowing portable purification of **River** and **Murky** waterskins directly from the inventory (at the cost of 3 sips).
+
+- Added right-click filter interaction support with localized feedback when Water Purity is disabled.
+
+- **Dedicated Water Tab in Fieldcraft:**
+
+- Added a new **Water** (EasyHunger_Water) crafting category in the Fieldcraft menu grouping empty water containers, Charcoal Water Filter recipes, and portable purification recipes.
+
+- **Dynamic Water Purity Recipe Sync:**
+
+- Toggling **Water Purity & Poisoning** (WaterPurityEnabled) in /ehconfig now dynamically hides or restores all 13 filter, purification, and boiling recipes in real time without requiring a world or server restart.
+
+### Balance Changes
+
+- **Waterskin Crafting Cost:** Increased the Empty Waterskin recipe requirement to **3x Leather**.
+
+### Bug Fixes & Technical Improvements
+
+- **Fixed missing first-person hand and player cosmetics when loading a world with Water Purity disabled:** Deferred initial water-purity recipe hiding from server startup (start()) to post-join (PlayerReadyEvent) so the CraftingRecipe AssetStore is not modified before client initialization completes.
+
+- **Fixed incomplete recipe restoration when re-enabling Water Purity in /ehconfig:** Consolidated recipe restoration into a single AssetStore.loadAssets batch instead of splitting calls across multiple pack keys, eliminating duplicate concurrent UpdateRecipes(AddOrUpdate) packets on the client.
+
+- **Optimized runtime recipe synchronization:** Switched recipe hide/restore calls to AssetUpdateQuery.DEFAULT_NO_REBUILD to avoid unnecessary model and texture cache rebuilds, replaced reflective AssetStore calls with direct API calls, and removed redundant manual BenchRecipeRegistry pruning (handled natively by CraftingPlugin).
+
+- **Localization:** Updated en-US, ru-RU, and pt-BR language files for the new Water Filter, Fieldcraft category, and Water Purity notifications.
+
+
 ---
 ## What's New in 1.2.9 (Revived)
 
