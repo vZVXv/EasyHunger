@@ -2,28 +2,26 @@ $C = "../Common.ui";
 
 // Boolean config entry row template
 Group {
-  Anchor: (Height: 34, Bottom: 4);
+  Anchor: (Height: 32, Bottom: 3);
   LayoutMode: Left;
-  Background: (Color: #1a2233);
-  OutlineColor: #2b3d52;
+  Background: (Color: #0e1420(0.78));
+  OutlineColor: #2a394d;
   OutlineSize: 1;
-  Padding: (Horizontal: 12, Vertical: 4);
+  Padding: (Horizontal: 10, Vertical: 3);
   TooltipText: "";
 
-  // Config label
   Label #ConfigLabel {
     Text: "Setting Name";
-    Style: (FontSize: 12, TextColor: #b8c5d4, VerticalAlignment: Center);
-    Anchor: (Width: 420);
+    Style: (FontSize: 12, TextColor: #d1dce8, VerticalAlignment: Center);
+    Anchor: (Width: 430);
   }
 
   Label { FlexWeight: 1; }
 
-  // Green ON toggle button
   TextButton #ToggleOn {
     Text: "ON";
     Visible: false;
-    Anchor: (Width: 120, Height: 26, Vertical: 0);
+    Anchor: (Width: 120, Height: 24, Vertical: 0);
     Background: (Color: #1c3d29);
     OutlineColor: #34d399;
     OutlineSize: 1;
@@ -33,11 +31,10 @@ Group {
     );
   }
 
-  // Red OFF toggle button
   TextButton #ToggleOff {
     Text: "OFF";
     Visible: false;
-    Anchor: (Width: 120, Height: 26, Vertical: 0);
+    Anchor: (Width: 120, Height: 24, Vertical: 0);
     Background: (Color: #3d1c24);
     OutlineColor: #f87171;
     OutlineSize: 1;

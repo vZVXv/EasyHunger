@@ -1,0 +1,34 @@
+Group {
+    LayoutMode: Bottom;
+
+    Group #EasyWaterPromptContainer {
+        Anchor: (Bottom: 192, Width: 600, Height: 34);
+        LayoutMode: Center;
+        Visible: false;
+
+        Group #EasyWaterPromptBox {
+            Anchor: (Height: 30);
+            LayoutMode: Center;
+            Background: (Color: #111827);
+            OutlineColor: #3b4d66;
+            OutlineSize: 1;
+            Padding: (Horizontal: 14, Vertical: 4);
+
+            Label #EasyWaterPromptSafe {
+                Text: "";
+                Visible: false;
+                Style: (FontSize: 13, TextColor: #86efac, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center);
+            }
+            Label #EasyWaterPromptWarn {
+                Text: "";
+                Visible: false;
+                Style: (FontSize: 13, TextColor: #fcd34d, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center);
+            }
+            Label #EasyWaterPromptDanger {
+                Text: "";
+                Visible: false;
+                Style: (FontSize: 13, TextColor: #fca5a5, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center);
+            }
+        }
+    }
+}

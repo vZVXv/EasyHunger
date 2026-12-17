@@ -1,65 +1,43 @@
 package com.haas.easyhunger.interactions;
 
 import com.haas.easyhunger.EasyHunger;
-
+import com.haas.easyhunger.utils.WaterPurityUtils;
 import com.hypixel.hytale.codec.Codec;
 import com.hypixel.hytale.codec.KeyedCodec;
 import com.hypixel.hytale.codec.builder.BuilderCodec;
 import com.hypixel.hytale.codec.codecs.array.ArrayCodec;
 import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.Ref;
-import com.hypixel.hytale.math.iterator.BlockIterator;
-import com.hypixel.hytale.math.util.ChunkUtil;
-import org.joml.Vector3d;
 import com.hypixel.hytale.protocol.InteractionState;
 import com.hypixel.hytale.protocol.InteractionSyncData;
 import com.hypixel.hytale.protocol.InteractionType;
-import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
-import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
-import com.hypixel.hytale.server.core.asset.type.fluid.FluidTicker;
-import com.hypixel.hytale.server.core.asset.type.item.config.Item;
+import com.hypixel.hytale.protocol.WaitForDataFrom;
+import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.InteractionContext;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.hypixel.hytale.server.core.inventory.transaction.ItemStackSlotTransaction;
-import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
-import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
-import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.CooldownHandler;
-import com.hypixel.hytale.server.core.modules.interaction.interaction.config.InteractionConfiguration;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.SimpleInstantInteraction;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
-import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
-import com.hypixel.hytale.server.core.universe.world.chunk.section.FluidSection;
-import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import com.hypixel.hytale.protocol.GameMode;
-import com.hypixel.hytale.protocol.WaitForDataFrom;
 
 import javax.annotation.Nonnull;
 import java.util.Arrays;
-import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Custom interaction to refill Waterskin/WaterBowl when partially filled.
- * This allows players to refill their water containers even when not 100% empty.
- * If not looking at water, the interaction fails and allows fallback to drinking.
- */
 public class RefillWaterskinInteraction extends SimpleInstantInteraction {
 
-    // Allowed fluid IDs for refilling
     private String[] allowedFluids = new String[]{"Water_Source", "Water"};
-    
-    // Cached fluid IDs for performance
-    private int[] allowedFluidIds = null;
 
-    public static final BuilderCodec<RefillWaterskinInteraction> CODEC = 
+    public static final BuilderCodec<RefillWaterskinInteraction> CODEC =
         ((BuilderCodec.Builder<RefillWaterskinInteraction>) ((BuilderCodec.Builder<RefillWaterskinInteraction>) BuilderCodec.builder(
-            RefillWaterskinInteraction.class, 
+            RefillWaterskinInteraction.class,
             RefillWaterskinInteraction::new,
             SimpleInstantInteraction.CODEC)
-            .append(new KeyedCodec<>("AllowedFluids", new ArrayCodec<>(Codec.STRING, String[]::new)), 
-                (interaction, value) -> interaction.allowedFluids = value, 
+            .append(new KeyedCodec<>("AllowedFluids", new ArrayCodec<>(Codec.STRING, String[]::new)),
+                (interaction, value) -> interaction.allowedFluids = value,
                 interaction -> interaction.allowedFluids)
             .add())
         ).build();
@@ -68,24 +46,10 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
         super();
     }
 
-    /**
-     * Get cached fluid IDs, computing them lazily if needed.
-     */
-    private int[] getAllowedFluidIds() {
-        if (this.allowedFluidIds != null) {
-            return this.allowedFluidIds;
-        }
-        this.allowedFluidIds = Arrays.stream(this.allowedFluids)
-            .mapToInt(key -> Fluid.getAssetMap().getIndex(key))
-            .sorted()
-            .toArray();
-        return this.allowedFluidIds;
-    }
-
     @Override
-    protected void firstRun(@Nonnull InteractionType type, 
-                           @Nonnull InteractionContext context, 
-                           @Nonnull CooldownHandler cooldownHandler) {
+    protected void firstRun(@Nonnull InteractionType type,
+                            @Nonnull InteractionContext context,
+                            @Nonnull CooldownHandler cooldownHandler) {
         try {
             CommandBuffer<EntityStore> commandBuffer = context.getCommandBuffer();
             if (commandBuffer == null) {
@@ -97,121 +61,95 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
             World world = commandBuffer.getExternalData().getWorld();
             Ref<EntityStore> ref = context.getEntity();
 
-            // Don't refill if targeting an entity
             if (context.getTargetEntity() != null) {
                 state.state = InteractionState.Failed;
                 return;
             }
 
-            Player playerComponent = commandBuffer.getComponent(ref, Player.getComponentType());
-            if (playerComponent == null) {
-                state.state = InteractionState.Failed;
-                return;
-            }
-
-            TransformComponent transformComponent = commandBuffer.getComponent(ref, TransformComponent.getComponentType());
-            if (transformComponent == null) {
-                state.state = InteractionState.Failed;
-                return;
-            }
-
-            HeadRotation headRotationComponent = commandBuffer.getComponent(ref, HeadRotation.getComponentType());
-            if (headRotationComponent == null) {
-                state.state = InteractionState.Failed;
-                return;
-            }
-
-            ModelComponent modelComponent = commandBuffer.getComponent(ref, ModelComponent.getComponentType());
-            if (modelComponent == null) {
-                state.state = InteractionState.Failed;
-                return;
-            }
-
+            Player player = commandBuffer.getComponent(ref, Player.getComponentType());
+            PlayerRef playerRef = commandBuffer.getComponent(ref, PlayerRef.getComponentType());
             ItemStack heldItem = context.getHeldItem();
-            if (heldItem == null) {
+            if (player == null || heldItem == null || heldItem.isEmpty()) {
                 state.state = InteractionState.Failed;
                 return;
             }
 
-            // Check if item already has max durability
-            if (heldItem.getDurability() >= heldItem.getMaxDurability()) {
+            String rawId = heldItem.getItemId();
+            String cleanId = rawId.startsWith("*") ? rawId.substring(1) : rawId;
+
+            boolean isEmptyContainer = cleanId.equals("EasyHunger_Odre_Empty") || cleanId.equals("EasyHunger_WaterBowl_Empty");
+            String baseEmptyId;
+            double defaultMaxDur;
+            if (cleanId.startsWith("EasyHunger_WaterBowl_Empty")) {
+                baseEmptyId = "EasyHunger_WaterBowl_Empty";
+                defaultMaxDur = 2.0;
+            } else if (cleanId.startsWith("EasyHunger_Odre_Empty")) {
+                baseEmptyId = "EasyHunger_Odre_Empty";
+                defaultMaxDur = 10.0;
+            } else {
                 state.state = InteractionState.Failed;
                 return;
             }
 
-            // Use fixed distance (typical interaction distance)
-            float distance = 5.0f;
-
-            // Calculate ray from player's eye position in look direction
-            Vector3d fromPos = new Vector3d(transformComponent.getPosition());
-            fromPos.y += (double) modelComponent.getModel().getEyeHeight(ref, commandBuffer);
-            Vector3d lookDir = headRotationComponent.getDirection();
-            Vector3d toPos = new Vector3d(fromPos).add(new Vector3d(lookDir).mul(distance));
-
-            AtomicBoolean refilled = new AtomicBoolean(false);
-
-            // Iterate through blocks in the ray to find water
-            BlockIterator.iterateFromTo(fromPos, toPos, (x, y, z, px, py, pz, qx, qy, qz) -> {
-                Ref<ChunkStore> section = world.getChunkStore().getChunkSectionReference(
-                    ChunkUtil.chunkCoordinate(x), 
-                    ChunkUtil.chunkCoordinate(y), 
-                    ChunkUtil.chunkCoordinate(z)
-                );
-                
-                if (section == null) {
-                    return true; // Continue iterating
-                }
-
-                BlockSection blockSection = section.getStore().getComponent(section, BlockSection.getComponentType());
-                if (blockSection == null) {
-                    return true;
-                }
-
-                // Stop if we hit a solid block
-                if (FluidTicker.isSolid(BlockType.getAssetMap().getAsset(blockSection.get(x, y, z)))) {
-                    state.state = InteractionState.Failed;
-                    return false; // Stop iterating
-                }
-
-                FluidSection fluidSection = section.getStore().getComponent(section, FluidSection.getComponentType());
-                if (fluidSection == null) {
-                    return true;
-                }
-
-                int fluidId = fluidSection.getFluidId(x, y, z);
-                int[] allowedIds = this.getAllowedFluidIds();
-
-                // Check if this fluid is in our allowed list
-                if (allowedIds == null || Arrays.binarySearch(allowedIds, fluidId) < 0) {
-                    return true; // Continue, not the fluid we're looking for
-                }
-
-                // Found water! Refill the item to max durability
-                ItemStack current = context.getHeldItem();
-                double maxDurability = current.getMaxDurability();
-                
-                if (maxDurability <= current.getDurability()) {
-                    state.state = InteractionState.Failed;
-                    return false;
-                }
-
-                // Create new item with max durability
-                ItemStack newItem = current.withIncreasedDurability(maxDurability);
-                ItemStackSlotTransaction transaction = context.getHeldItemContainer()
-                    .setItemStackForSlot(context.getHeldItemSlot(), newItem);
-
-                if (!transaction.succeeded()) {
-                    state.state = InteractionState.Failed;
-                    return false;
-                }
-
-                context.setHeldItem(newItem);
-                refilled.set(true);
-                return false; // Stop iterating, we're done
-            });
-
-            if (!refilled.get()) {
+            // If already filled and at max durability, fail so interaction falls through to drinking
+            if (!isEmptyContainer && heldItem.getDurability() >= heldItem.getMaxDurability()) {
                 state.state = InteractionState.Failed;
+                return;
+            }
+
+            WaterPurityUtils.WaterHit hit = WaterPurityUtils.findLookedAtWater(world, ref, commandBuffer, 5.0f);
+            if (hit == null) {
+                state.state = InteractionState.Failed;
+                return;
+            }
+
+            WaterPurityUtils.WaterType waterType = hit.type;
+            ItemStack filled = new ItemStack(baseEmptyId, 1).withState(waterType.itemState);
+            double maxDur = filled.getMaxDurability() > 0 ? filled.getMaxDurability() : defaultMaxDur;
+            filled = filled.withMaxDurability(maxDur).withDurability(maxDur);
+
+            if (heldItem.getQuantity() <= 1) {
+                ItemStackSlotTransaction tx = context.getHeldItemContainer()
+                        .setItemStackForSlot(context.getHeldItemSlot(), filled);
+                if (!tx.succeeded()) {
+                    state.state = InteractionState.Failed;
+                    return;
+                }
+                context.setHeldItem(filled);
+            } else {
+                // Stacked empty containers: place 1 filled in first free slot and decrement held stack
+                if (!placeInFirstEmptySlot(player, filled)) {
+                    if (playerRef != null) {
+                        playerRef.sendMessage(Message.raw(WaterPurityUtils.tr(
+                                playerRef.getLanguage(),
+                                "easyhunger.water.msg.invFull",
+                                "Inventory is full — cannot store filled container."
+                        )));
+                    }
+                    state.state = InteractionState.Failed;
+                    return;
+                }
+                ItemStack remainder = heldItem.withQuantity(heldItem.getQuantity() - 1);
+                context.getHeldItemContainer().setItemStackForSlot(context.getHeldItemSlot(), remainder);
+                context.setHeldItem(remainder);
+            }
+
+            if (playerRef != null && EasyHunger.get().getConfig().isWaterPurityEnabled()) {
+                String lang = playerRef.getLanguage();
+                String typeName = WaterPurityUtils.getWaterTypeName(lang, waterType);
+                String msg;
+                if (waterType == WaterPurityUtils.WaterType.SALT) {
+                    msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillSalt", "Filled: {0} water (distill in a Furnace).", typeName);
+                } else if (waterType.poisonChance <= 0.0f) {
+                    msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillSafe", "Filled: {0} water (clean).", typeName);
+                } else {
+                    if (EasyHunger.get().getConfig().isShowWaterPoisonChance()) {
+                        msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillRisk", "Filled: {0} water (poison risk: {1}%).", typeName, waterType.getRiskPercent());
+                    } else {
+                        msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillRiskNoPct", "Filled: {0} water (boil to purify).", typeName);
+                    }
+                }
+                playerRef.sendMessage(Message.raw(msg));
             }
 
         } catch (Exception e) {
@@ -220,20 +158,30 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
         }
     }
 
-    /**
-     * Server-side interaction - client must wait for server to determine success/failure.
-     * This prevents the client from executing the next interaction (Charging/drinking)
-     * before the server confirms whether this interaction succeeded.
-     */
+    private boolean placeInFirstEmptySlot(Player player, ItemStack item) {
+        if (player.getInventory() == null) return false;
+        if (tryInsertIntoContainer(player.getInventory().getHotbar(), 9, item)) return true;
+        return tryInsertIntoContainer(player.getInventory().getStorage(), 36, item);
+    }
+
+    private boolean tryInsertIntoContainer(ItemContainer container, int size, ItemStack item) {
+        if (container == null) return false;
+        for (int i = 0; i < size; i++) {
+            ItemStack existing = container.getItemStack((short) i);
+            if (existing == null || existing.isEmpty()) {
+                ItemStackSlotTransaction tx = container.setItemStackForSlot((short) i, item);
+                if (tx != null && tx.succeeded()) return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     @Nonnull
     public WaitForDataFrom getWaitForDataFrom() {
         return WaitForDataFrom.Server;
     }
 
-    /**
-     * This interaction needs to sync with remote clients.
-     */
     @Override
     public boolean needsRemoteSync() {
         return true;

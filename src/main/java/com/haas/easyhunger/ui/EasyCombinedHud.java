@@ -11,13 +11,9 @@ import com.haas.easyhunger.config.EasyHungerConfig;
 import com.haas.easyhunger.config.HudPosition;
 import org.checkerframework.checker.nullness.compatqual.NonNullDecl;
 
+import java.util.Objects;
 import java.util.WeakHashMap;
 
-/**
- * Combined HUD for vanilla Hytale compatibility.
- * Appends both Hunger.ui and Water.ui in a single CustomUIHud,
- * since vanilla only allows one CustomUIHud per player.
- */
 public class EasyCombinedHud extends CustomUIHud {
     static private final WeakHashMap<PlayerRef, EasyCombinedHud> hudMap = new WeakHashMap<>();
 
@@ -28,6 +24,10 @@ public class EasyCombinedHud extends CustomUIHud {
     private float previewThirstRestoration = 0.0f;
     private boolean visible = true;
     private final boolean thirstEnabled;
+
+    private boolean promptVisible = false;
+    private String promptText = "";
+    private int promptDangerLevel = 0;
 
     public EasyCombinedHud(@NonNullDecl PlayerRef playerRef, GameMode gameMode,
                            float hungerLevel, float thirstLevel, boolean thirstEnabled) {
@@ -44,34 +44,56 @@ public class EasyCombinedHud extends CustomUIHud {
         EasyHungerConfig config = EasyHunger.get().getConfig();
         HudPosition hudPosition = config.getHudPosition();
 
-        // Append Hunger UI
         uiCommandBuilder.append("HUD/Hunger/Hunger.ui");
         updateHungerHudPosition(uiCommandBuilder, hudPosition);
         updateHungerGameMode(uiCommandBuilder, this.gameMode);
         updateHungerLevel(uiCommandBuilder, this.hungerLevel);
 
-        // Append Water UI (only if thirst enabled)
         if (this.thirstEnabled) {
             uiCommandBuilder.append("HUD/Hunger/Water.ui");
+            uiCommandBuilder.append("HUD/Hunger/WaterPrompt.ui");
             updateWaterHudPosition(uiCommandBuilder, hudPosition);
             updateWaterGameMode(uiCommandBuilder, this.gameMode);
             updateThirstLevel(uiCommandBuilder, this.thirstLevel);
+            applyDrinkPrompt(uiCommandBuilder, this.promptVisible, this.promptText, this.promptDangerLevel);
         }
 
         updateVisibility(uiCommandBuilder, this.visible);
     }
-
-    // === Visibility ===
 
     protected void updateVisibility(UICommandBuilder uiCommandBuilder, boolean visible) {
         this.visible = visible;
         uiCommandBuilder.set("#EasyHungerContainer.Visible", this.visible);
         if (this.thirstEnabled) {
             uiCommandBuilder.set("#EasyWaterContainer.Visible", this.visible);
+            if (!visible) {
+                uiCommandBuilder.set("#EasyWaterPromptContainer.Visible", false);
+            }
         }
     }
 
-    // === Hunger Methods ===
+    protected void applyDrinkPrompt(UICommandBuilder cmd, boolean show, String text, int dangerLevel) {
+        this.promptVisible = show;
+        this.promptText = text != null ? text : "";
+        this.promptDangerLevel = dangerLevel;
+
+        if (!this.thirstEnabled) return;
+
+        boolean effectiveShow = show && this.visible;
+        cmd.set("#EasyWaterPromptContainer.Visible", effectiveShow);
+        if (effectiveShow) {
+            cmd.set("#EasyWaterPromptSafe.Visible", dangerLevel == 0);
+            cmd.set("#EasyWaterPromptWarn.Visible", dangerLevel == 1);
+            cmd.set("#EasyWaterPromptDanger.Visible", dangerLevel >= 2);
+            if (dangerLevel == 0) {
+                cmd.set("#EasyWaterPromptSafe.Text", this.promptText);
+            } else if (dangerLevel == 1) {
+                cmd.set("#EasyWaterPromptWarn.Text", this.promptText);
+            } else {
+                cmd.set("#EasyWaterPromptDanger.Text", this.promptText);
+            }
+        }
+    }
 
     protected void updateHungerHudPosition(UICommandBuilder uiCommandBuilder, HudPosition hudPosition) {
         int DefaultItemSlotSize = 74;
@@ -90,9 +112,9 @@ public class EasyCombinedHud extends CustomUIHud {
 
         switch (hudPosition) {
             case TOP:
-                 anchor.setWidth(Value.of(HotbarWidthHud));
-                 anchor.setBottom(Value.of(InventoryClosedContainerMargin + HotbarHeight + 32));
-                 break;
+                anchor.setWidth(Value.of(HotbarWidthHud));
+                anchor.setBottom(Value.of(InventoryClosedContainerMargin + HotbarHeight + 32));
+                break;
             case BOTTOM:
                 anchor.setWidth(Value.of(HotbarWidthHud));
                 anchor.setBottom(Value.of(4));
@@ -140,8 +162,6 @@ public class EasyCombinedHud extends CustomUIHud {
         uiCommandBuilder.set("#EasyHungerCreativeHungerBar.Visible", gameMode == GameMode.Creative);
     }
 
-    // === Water/Thirst Methods ===
-
     protected void updateWaterHudPosition(UICommandBuilder uiCommandBuilder, HudPosition hudPosition) {
         int DefaultItemSlotSize = 74;
         int DefaultItemSlotsPerRow = 9;
@@ -159,9 +179,9 @@ public class EasyCombinedHud extends CustomUIHud {
 
         switch (hudPosition) {
             case TOP:
-                 anchor.setWidth(Value.of(HotbarWidthHud));
-                 anchor.setBottom(Value.of(InventoryClosedContainerMargin + HotbarHeight + 32));
-                 break;
+                anchor.setWidth(Value.of(HotbarWidthHud));
+                anchor.setBottom(Value.of(InventoryClosedContainerMargin + HotbarHeight + 32));
+                break;
             case BOTTOM:
                 anchor.setWidth(Value.of(HotbarWidthHud));
                 anchor.setBottom(Value.of(4));
@@ -208,8 +228,6 @@ public class EasyCombinedHud extends CustomUIHud {
         uiCommandBuilder.set("#EasyWaterCreativeThirstBar.Visible", gameMode == GameMode.Creative);
     }
 
-    // === Static Update Methods (called externally) ===
-
     static public void updatePlayerHungerLevel(@NonNullDecl PlayerRef playerRef, float hungerLevel) {
         EasyCombinedHud hud = hudMap.get(playerRef);
         if (hud == null) return;
@@ -239,6 +257,18 @@ public class EasyCombinedHud extends CustomUIHud {
         if (hud == null) return;
         UICommandBuilder uiCommandBuilder = new UICommandBuilder();
         hud.updateThirstPreview(uiCommandBuilder, thirstRestoration);
+        hud.update(false, uiCommandBuilder);
+    }
+
+    static public void updatePlayerDrinkPrompt(@NonNullDecl PlayerRef playerRef, boolean visible, String text, int dangerLevel) {
+        EasyCombinedHud hud = hudMap.get(playerRef);
+        if (hud == null || !hud.thirstEnabled) return;
+        String safeText = text != null ? text : "";
+        if (hud.promptVisible == visible && hud.promptDangerLevel == dangerLevel && Objects.equals(hud.promptText, safeText)) {
+            return;
+        }
+        UICommandBuilder uiCommandBuilder = new UICommandBuilder();
+        hud.applyDrinkPrompt(uiCommandBuilder, visible, safeText, dangerLevel);
         hud.update(false, uiCommandBuilder);
     }
 

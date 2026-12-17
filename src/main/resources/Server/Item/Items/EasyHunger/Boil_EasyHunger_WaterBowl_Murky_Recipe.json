@@ -1,0 +1,23 @@
+{
+    "Recipe":  {
+                   "PrimaryOutput":  {
+                                         "ItemId":  "*EasyHunger_WaterBowl_Empty_State_Filled_Water"
+                                     },
+                   "BenchRequirement":  [
+                                            {
+                                                "Type":  "Processing",
+                                                "Id":  "Campfire"
+                                            },
+                                            {
+                                                "Type":  "Processing",
+                                                "Id":  "Furnace"
+                                            }
+                                        ],
+                   "Input":  [
+                                 {
+                                     "ItemId":  "*EasyHunger_WaterBowl_Empty_State_Filled_Murky"
+                                 }
+                             ],
+                   "TimeSeconds":  2.5
+               }
+}

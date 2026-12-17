@@ -9,6 +9,7 @@ import com.haas.easyhunger.config.EasyHungerConfig;
 import com.haas.easyhunger.systems.StarveSystem;
 import com.haas.easyhunger.systems.WellFedSystem;
 import com.haas.easyhunger.utils.HungerProtectionUtils;
+import com.haas.easyhunger.utils.WaterPurityUtils;
 import com.hypixel.hytale.builtin.worldgen.biome.Biome;
 import com.hypixel.hytale.builtin.worldgen.chunk.ChunkGenerator;
 import com.hypixel.hytale.builtin.worldgen.chunk.ZoneBiomeResult;
@@ -74,7 +75,7 @@ public class EhDebugCommand extends AbstractPlayerCommand {
         // 1. Environment & HUD
         String hudMode = detectHudMode();
         String worldName = safeWorldName(world);
-        send(context, "=== [EasyHunger Debug v1.2.8] ===");
+        send(context, "=== [EasyHunger Debug v1.2.9] ===");
         send(context, "Env: HUD=" + hudMode
                 + " | Mode=" + player.getGameMode()
                 + " | Lang=" + playerRef.getLanguage()
@@ -216,6 +217,15 @@ public class EhDebugCommand extends AbstractPlayerCommand {
         send(context, "Effects: " + formatActiveEffects(effCtrl));
 
         // 8. Item in Hand Food/Drink Lookup
+        WaterPurityUtils.WaterHit wHit = WaterPurityUtils.findLookedAtWater(world, ref, store, 5.0f);
+        String wLook = wHit != null
+                ? (wHit.type.name() + " (" + wHit.type.getRiskPercent() + "%) @(" + wHit.x + "," + wHit.y + "," + wHit.z + ")")
+                : "none";
+        send(context, "Water: Direct=" + (cfg.isDirectDrinkEnabled() ? "ON" : "OFF")
+                + " | Purity=" + (cfg.isWaterPurityEnabled() ? "ON" : "OFF")
+                + " | ShowPct=" + (cfg.isShowWaterPoisonChance() ? "ON" : "OFF")
+                + " | SpringMaxY=" + cfg.getSpringWaterMaxY()
+                + " | Look=" + wLook + " | Input=" + com.haas.easyhunger.systems.DirectDrinkSystem.getLastInputDebug(playerRef));
         send(context, "Hand: " + formatHeldItem(player));
     }
 

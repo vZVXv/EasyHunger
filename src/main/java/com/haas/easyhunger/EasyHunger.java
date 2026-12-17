@@ -88,6 +88,8 @@ public class EasyHunger extends JavaPlugin {
         
         // register thirst system
         entityStoreRegistry.registerSystem(com.haas.easyhunger.systems.EasyThirstSystem.create());
+        entityStoreRegistry.registerSystem(com.haas.easyhunger.systems.DirectDrinkSystem.create());
+        this.getChunkStoreRegistry().registerSystem(new com.haas.easyhunger.systems.BoilDurabilitySystem());
         
         // register well fed regeneration system
         entityStoreRegistry.registerSystem(WellFedSystem.create());
@@ -105,9 +107,11 @@ public class EasyHunger extends JavaPlugin {
 
         // setup hunger component and hud on player join
         this.getEventRegistry().registerGlobal(PlayerReadyEvent.class, EasyHungerPlayerReady::handle);
+        this.getEventRegistry().registerGlobal(com.hypixel.hytale.server.core.event.events.player.PlayerInteractEvent.class, com.haas.easyhunger.events.DirectDrinkListener::onPlayerInteract);
 
         // listen to gamemode changes
         PacketAdapters.registerOutbound(new GameModeChangeListener());
+        PacketAdapters.registerInbound(new com.haas.easyhunger.events.DirectDrinkListener());
 
         // register admin commands
         this.getCommandRegistry().registerCommand(new SetHungerCommand());

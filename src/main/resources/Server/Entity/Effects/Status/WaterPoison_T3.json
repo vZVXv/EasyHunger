@@ -1,0 +1,21 @@
+{
+  "ApplicationEffects": {
+    "EntityTopTint": "#276610",
+    "EntityBottomTint": "#0f2e05",
+    "HorizontalSpeedMultiplier": 0.75,
+    "MovementEffects": {
+      "DisableSprint": true
+    }
+  },
+  "DamageCalculatorCooldown": 2,
+  "DamageCalculator": {
+    "BaseDamage": {
+      "Poison": 3
+    }
+  },
+  "OverlapBehavior": "Overwrite",
+  "Debuff": true,
+  "StatusEffectIcon": "UI/StatusEffects/Poison.png",
+  "Duration": 25,
+  "DeathMessageKey": "server.general.deathCause.poison"
+}

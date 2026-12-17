@@ -1,0 +1,23 @@
+{
+    "Recipe":  {
+                   "PrimaryOutput":  {
+                                         "ItemId":  "*EasyHunger_Odre_Empty_State_Filled_Water"
+                                     },
+                   "BenchRequirement":  [
+                                            {
+                                                "Type":  "Processing",
+                                                "Id":  "Campfire"
+                                            },
+                                            {
+                                                "Type":  "Processing",
+                                                "Id":  "Furnace"
+                                            }
+                                        ],
+                   "Input":  [
+                                 {
+                                     "ItemId":  "*EasyHunger_Odre_Empty_State_Filled_Swamp"
+                                 }
+                             ],
+                   "TimeSeconds":  4
+               }
+}

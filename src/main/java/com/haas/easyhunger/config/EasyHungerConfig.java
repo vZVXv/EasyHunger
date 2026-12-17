@@ -3,14 +3,9 @@ package com.haas.easyhunger.config;
 import com.hypixel.hytale.codec.Codec;
 import com.hypixel.hytale.codec.KeyedCodec;
 import com.hypixel.hytale.codec.builder.BuilderCodec;
-import com.hypixel.hytale.codec.codecs.map.MapCodec;
-
-import java.util.HashMap;
-import java.util.Map;
 
 public class EasyHungerConfig {
 
-    // Original fields codecs
     private static final KeyedCodec<Integer> MAX_HUNGER = new KeyedCodec<>("MaxHunger", Codec.INTEGER);
     private static final KeyedCodec<Float> STARVATION_TICK_RATE = new KeyedCodec<>("StarvationTickRate", Codec.FLOAT);
     private static final KeyedCodec<Float> STARVATION_PER_TICK = new KeyedCodec<>("StarvationPerTick", Codec.FLOAT);
@@ -28,9 +23,14 @@ public class EasyHungerConfig {
     private static final KeyedCodec<Float> THIRST_DECAY_RATE = new KeyedCodec<>("ThirstDecayRate", Codec.FLOAT);
     private static final KeyedCodec<Float> SPRINT_THIRST_MULTIPLIER = new KeyedCodec<>("SprintThirstMultiplier", Codec.FLOAT);
     private static final KeyedCodec<Float> THIRSTY_THRESHOLD = new KeyedCodec<>("ThirstyThreshold", Codec.FLOAT);
-
     private static final KeyedCodec<Float> THIRST_DAMAGE = new KeyedCodec<>("ThirstDamage", Codec.FLOAT);
     private static final KeyedCodec<Boolean> PAUSE_WHILE_SLEEPING = new KeyedCodec<>("PauseWhileSleeping", Codec.BOOLEAN);
+
+    // Water Purity & Direct Drinking Configuration
+    private static final KeyedCodec<Boolean> DIRECT_DRINK_ENABLED = new KeyedCodec<>("DirectDrinkEnabled", Codec.BOOLEAN);
+    private static final KeyedCodec<Boolean> WATER_PURITY_ENABLED = new KeyedCodec<>("WaterPurityEnabled", Codec.BOOLEAN);
+    private static final KeyedCodec<Integer> SPRING_WATER_MAX_Y = new KeyedCodec<>("SpringWaterMaxY", Codec.INTEGER);
+    private static final KeyedCodec<Boolean> SHOW_WATER_POISON_CHANCE = new KeyedCodec<>("ShowWaterPoisonChance", Codec.BOOLEAN);
 
     // Well Fed Configuration
     private static final KeyedCodec<Boolean> WELL_FED_ENABLED = new KeyedCodec<>("WellFedEnabled", Codec.BOOLEAN);
@@ -42,7 +42,6 @@ public class EasyHungerConfig {
     private static final KeyedCodec<Float> IDLE_PAUSE_SECONDS = new KeyedCodec<>("IdlePauseSeconds", Codec.FLOAT);
 
     public static final BuilderCodec<EasyHungerConfig> CODEC = BuilderCodec.builder(EasyHungerConfig.class, EasyHungerConfig::new)
-            // === HUNGER / FOOD CONFIGS ===
             .addField(MAX_HUNGER, (c, v) -> c.maxHunger = v, EasyHungerConfig::getMaxHunger)
             .addField(STARVATION_TICK_RATE, (c, v) -> c.starvationTickRate = v, EasyHungerConfig::getStarvationTickRate)
             .addField(STARVATION_PER_TICK, (c, v) -> c.starvationPerTick = v, EasyHungerConfig::getStarvationPerTick)
@@ -52,7 +51,6 @@ public class EasyHungerConfig {
             .addField(BLOCK_BREAK_HUNGER_COST, (c, v) -> c.blockBreakHungerCost = v, EasyHungerConfig::getBlockBreakHungerCost)
             .addField(JUMP_HUNGER_COST, (c, v) -> c.jumpHungerCost = v, EasyHungerConfig::getJumpHungerCost)
 
-            // === THIRST / WATER CONFIGS ===
             .addField(THIRST_ENABLED, (c, v) -> c.thirstEnabled = v, EasyHungerConfig::isThirstEnabled)
             .addField(MAX_THIRST, (c, v) -> c.maxThirst = v, EasyHungerConfig::getMaxThirst)
             .addField(THIRST_DECAY_RATE, (c, v) -> c.thirstDecayRate = v, EasyHungerConfig::getThirstDecayRate)
@@ -60,18 +58,18 @@ public class EasyHungerConfig {
             .addField(THIRST_DAMAGE, (c, v) -> c.thirstDamage = v, EasyHungerConfig::getThirstDamage)
             .addField(THIRSTY_THRESHOLD, (c, v) -> c.thirstyThreshold = v, EasyHungerConfig::getThirstyThreshold)
 
-            // === HUD POSITION ===
-            .addField(HUD_POSITION, (c, v) -> c.hudPosition = HudPosition.valueOf(v), c -> c.getHudPosition().name())
+            .addField(DIRECT_DRINK_ENABLED, (c, v) -> c.directDrinkEnabled = v, EasyHungerConfig::isDirectDrinkEnabled)
+            .addField(WATER_PURITY_ENABLED, (c, v) -> c.waterPurityEnabled = v, EasyHungerConfig::isWaterPurityEnabled)
+            .addField(SPRING_WATER_MAX_Y, (c, v) -> c.springWaterMaxY = v, EasyHungerConfig::getSpringWaterMaxY)
+            .addField(SHOW_WATER_POISON_CHANCE, (c, v) -> c.showWaterPoisonChance = v, EasyHungerConfig::isShowWaterPoisonChance)
 
-            // === SLEEP PAUSE ===
+            .addField(HUD_POSITION, (c, v) -> c.hudPosition = HudPosition.valueOf(v), c -> c.getHudPosition().name())
             .addField(PAUSE_WHILE_SLEEPING, (c, v) -> c.pauseWhileSleeping = v, EasyHungerConfig::isPauseWhileSleeping)
 
-            // === WELL FED BONUS ===
             .addField(WELL_FED_ENABLED, (c, v) -> c.wellFedEnabled = v, EasyHungerConfig::isWellFedEnabled)
             .addField(WELL_FED_SHOW_ICONS, (c, v) -> c.wellFedShowIcons = v, EasyHungerConfig::isWellFedShowIcons)
             .addField(WELL_FED_THRESHOLD, (c, v) -> c.wellFedThreshold = v, EasyHungerConfig::getWellFedThreshold)
 
-            // === IDLE PAUSE ===
             .addField(IDLE_PAUSE_ENABLED, (c, v) -> c.idlePauseEnabled = v, EasyHungerConfig::isIdlePauseEnabled)
             .addField(IDLE_PAUSE_SECONDS, (c, v) -> c.idlePauseSeconds = v, EasyHungerConfig::getIdlePauseSeconds)
             .build();
@@ -79,8 +77,6 @@ public class EasyHungerConfig {
     private Integer maxHunger = 50;
     private float starvationTickRate = 2f;
     private float starvationPerTick = 0.03f;
-
-    public Integer getMaxHunger() { return maxHunger; }
     private float starvationStaminaModifier = 0.177f;
     private float hungryThreshold = 20.0f;
     private float starvationDamage = 5.0f;
@@ -90,7 +86,6 @@ public class EasyHungerConfig {
     private float blockBreakHungerCost = 0.005f;
     private float jumpHungerCost = 0.01f;
 
-    // Thirst settings
     private boolean thirstEnabled = true;
     private Integer maxThirst = 50;
     private float thirstDecayRate = 0.04f;
@@ -98,18 +93,21 @@ public class EasyHungerConfig {
     private float thirstyThreshold = 20.0f;
     private boolean pauseWhileSleeping = true;
 
-    // Well Fed settings
+    private boolean directDrinkEnabled = true;
+    private boolean waterPurityEnabled = true;
+    private Integer springWaterMaxY = 85;
+    private boolean showWaterPoisonChance = false;
+
     private boolean wellFedEnabled = true;
     private boolean wellFedShowIcons = true;
     private float wellFedThreshold = 35.0f;
 
-    // Idle Pause settings
     private boolean idlePauseEnabled = true;
     private float idlePauseSeconds = 60.0f;
 
-    public EasyHungerConfig() {
-    }
+    public EasyHungerConfig() {}
 
+    public Integer getMaxHunger() { return maxHunger; }
     public float getStarvationTickRate() { return starvationTickRate; }
     public float getStarvationPerTick() { return starvationPerTick; }
     public float getStarvationStaminaModifier() { return starvationStaminaModifier; }
@@ -127,16 +125,17 @@ public class EasyHungerConfig {
     public float getThirstyThreshold() { return thirstyThreshold; }
     public boolean isPauseWhileSleeping() { return pauseWhileSleeping; }
 
-    // Well Fed getters
+    public boolean isDirectDrinkEnabled() { return directDrinkEnabled; }
+    public boolean isWaterPurityEnabled() { return waterPurityEnabled; }
+    public Integer getSpringWaterMaxY() { return springWaterMaxY; }
+    public boolean isShowWaterPoisonChance() { return showWaterPoisonChance; }
+
     public boolean isWellFedEnabled() { return wellFedEnabled; }
     public boolean isWellFedShowIcons() { return wellFedShowIcons; }
     public float getWellFedThreshold() { return wellFedThreshold; }
 
-    // Idle Pause getters
     public boolean isIdlePauseEnabled() { return idlePauseEnabled; }
     public float getIdlePauseSeconds() { return idlePauseSeconds; }
-
-    // ===================== SETTERS =====================
 
     public void setMaxHunger(int value) { this.maxHunger = value; }
     public void setStarvationTickRate(float value) { this.starvationTickRate = value; }
@@ -153,6 +152,11 @@ public class EasyHungerConfig {
     public void setSprintThirstMultiplier(float value) { this.sprintThirstMultiplier = value; }
     public void setThirstDamage(float value) { this.thirstDamage = value; }
     public void setThirstyThreshold(float value) { this.thirstyThreshold = value; }
+
+    public void setDirectDrinkEnabled(boolean value) { this.directDrinkEnabled = value; }
+    public void setWaterPurityEnabled(boolean value) { this.waterPurityEnabled = value; }
+    public void setSpringWaterMaxY(int value) { this.springWaterMaxY = value; }
+    public void setShowWaterPoisonChance(boolean value) { this.showWaterPoisonChance = value; }
 
     public void setHudPosition(HudPosition value) { this.hudPosition = value; }
     public void setPauseWhileSleeping(boolean value) { this.pauseWhileSleeping = value; }

@@ -319,9 +319,129 @@ $C.@PageOverlay {
         Anchor: (Height: 770, Bottom: 0);
         LayoutMode: TopScrolling;
         Background: (Color: #0a0f17(0.5));
-        Padding: (Full: 5);
+        Padding: (Full: 6);
         ScrollbarStyle: $C.@DefaultScrollbarStyle;
         Visible: false;
+
+        // 1. Hunger section (Amber)
+        Group #SecHunger {
+          LayoutMode: Top;
+          Anchor: (Bottom: 8);
+          Background: (Color: #241910(0.85));
+          OutlineColor: #d97706;
+          OutlineSize: 1;
+          Padding: (Horizontal: 8, Top: 6, Bottom: 4);
+
+          Group {
+            Anchor: (Height: 24, Bottom: 6);
+            LayoutMode: Left;
+            Background: (Color: #382412(0.95));
+            Padding: (Horizontal: 8);
+
+            Group { Anchor: (Width: 4, Height: 14, Right: 8, Vertical: 0); Background: (Color: #f59e0b); }
+            Label #SecHungerTitle {
+              Text: "HUNGER";
+              Style: (FontSize: 12, TextColor: #fbbf24, RenderBold: true, VerticalAlignment: Center);
+            }
+          }
+          Group #SecHungerItems { LayoutMode: Top; }
+        }
+
+        // 2. Thirst section (Sky Blue)
+        Group #SecThirst {
+          LayoutMode: Top;
+          Anchor: (Bottom: 8);
+          Background: (Color: #0f1e2e(0.85));
+          OutlineColor: #0284c7;
+          OutlineSize: 1;
+          Padding: (Horizontal: 8, Top: 6, Bottom: 4);
+
+          Group {
+            Anchor: (Height: 24, Bottom: 6);
+            LayoutMode: Left;
+            Background: (Color: #122a42(0.95));
+            Padding: (Horizontal: 8);
+
+            Group { Anchor: (Width: 4, Height: 14, Right: 8, Vertical: 0); Background: (Color: #38bdf8); }
+            Label #SecThirstTitle {
+              Text: "THIRST";
+              Style: (FontSize: 12, TextColor: #7dd3fc, RenderBold: true, VerticalAlignment: Center);
+            }
+          }
+          Group #SecThirstItems { LayoutMode: Top; }
+        }
+
+        // 3. Water & Purity section (Teal)
+        Group #SecWater {
+          LayoutMode: Top;
+          Anchor: (Bottom: 8);
+          Background: (Color: #0d2424(0.85));
+          OutlineColor: #0d9488;
+          OutlineSize: 1;
+          Padding: (Horizontal: 8, Top: 6, Bottom: 4);
+
+          Group {
+            Anchor: (Height: 24, Bottom: 6);
+            LayoutMode: Left;
+            Background: (Color: #113636(0.95));
+            Padding: (Horizontal: 8);
+
+            Group { Anchor: (Width: 4, Height: 14, Right: 8, Vertical: 0); Background: (Color: #2dd4bf); }
+            Label #SecWaterTitle {
+              Text: "WATER & PURITY";
+              Style: (FontSize: 12, TextColor: #5eead4, RenderBold: true, VerticalAlignment: Center);
+            }
+          }
+          Group #SecWaterItems { LayoutMode: Top; }
+        }
+
+        // 4. Well-Fed Buffs section (Emerald Green)
+        Group #SecWellFed {
+          LayoutMode: Top;
+          Anchor: (Bottom: 8);
+          Background: (Color: #102418(0.85));
+          OutlineColor: #16a34a;
+          OutlineSize: 1;
+          Padding: (Horizontal: 8, Top: 6, Bottom: 4);
+
+          Group {
+            Anchor: (Height: 24, Bottom: 6);
+            LayoutMode: Left;
+            Background: (Color: #153622(0.95));
+            Padding: (Horizontal: 8);
+
+            Group { Anchor: (Width: 4, Height: 14, Right: 8, Vertical: 0); Background: (Color: #4ade80); }
+            Label #SecWellFedTitle {
+              Text: "WELL-FED BUFFS";
+              Style: (FontSize: 12, TextColor: #86efac, RenderBold: true, VerticalAlignment: Center);
+            }
+          }
+          Group #SecWellFedItems { LayoutMode: Top; }
+        }
+
+        // 5. AFK / Idle Pause section (Purple)
+        Group #SecIdle {
+          LayoutMode: Top;
+          Anchor: (Bottom: 4);
+          Background: (Color: #1d142b(0.85));
+          OutlineColor: #9333ea;
+          OutlineSize: 1;
+          Padding: (Horizontal: 8, Top: 6, Bottom: 4);
+
+          Group {
+            Anchor: (Height: 24, Bottom: 6);
+            LayoutMode: Left;
+            Background: (Color: #2b1c40(0.95));
+            Padding: (Horizontal: 8);
+
+            Group { Anchor: (Width: 4, Height: 14, Right: 8, Vertical: 0); Background: (Color: #c084fc); }
+            Label #SecIdleTitle {
+              Text: "AFK / IDLE PAUSE";
+              Style: (FontSize: 12, TextColor: #d8b4fe, RenderBold: true, VerticalAlignment: Center);
+            }
+          }
+          Group #SecIdleItems { LayoutMode: Top; }
+        }
       }
 
       // Add Item Section
