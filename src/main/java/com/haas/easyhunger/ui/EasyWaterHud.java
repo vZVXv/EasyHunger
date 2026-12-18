@@ -11,11 +11,15 @@ import com.haas.easyhunger.config.EasyHungerConfig;
 import com.haas.easyhunger.config.HudPosition;
 import org.checkerframework.checker.nullness.compatqual.NonNullDecl;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
 
 public class EasyWaterHud extends CustomUIHud {
-    static private final WeakHashMap<PlayerRef, EasyWaterHud> hudMap = new WeakHashMap<>();
+    static private final Map<PlayerRef, EasyWaterHud> hudMap = Collections.synchronizedMap(new WeakHashMap<>());
     static public final String hudIdentifier = "com.haas.easyhunger.hud.water";
     private GameMode gameMode;
     private float thirstLevel;
@@ -106,8 +110,8 @@ public class EasyWaterHud extends CustomUIHud {
 
     protected void updateThirstLevel(UICommandBuilder uiCommandBuilder, float thirstLevel) {
         this.thirstLevel = thirstLevel;
-        float max = EasyHunger.get().getConfig().getMaxThirst();
-        float barValue = thirstLevel / max;
+        float max = Math.max(1.0f, EasyHunger.get().getConfig().getMaxThirst());
+        float barValue = Math.max(0.0f, Math.min(1.0f, thirstLevel / max));
         uiCommandBuilder.set("#EasyWaterThirstBar.Value", barValue);
         uiCommandBuilder.set("#EasyWaterCreativeThirstBar.Value", barValue);
         uiCommandBuilder.set("#EasyWaterProgressBarEffect.Value", barValue);
@@ -125,9 +129,9 @@ public class EasyWaterHud extends CustomUIHud {
             return;
         }
 
-        float max = EasyHunger.get().getConfig().getMaxThirst();
+        float max = Math.max(1.0f, EasyHunger.get().getConfig().getMaxThirst());
         float expectedLevel = Math.min(this.thirstLevel + thirstRestoration, max);
-        float previewBarValue = expectedLevel / max;
+        float previewBarValue = Math.max(0.0f, Math.min(1.0f, expectedLevel / max));
 
         uiCommandBuilder.set("#EasyWaterPreviewBar.Value", previewBarValue);
     }
@@ -193,5 +197,30 @@ public class EasyWaterHud extends CustomUIHud {
         UICommandBuilder uiCommandBuilder = new UICommandBuilder();
         hud.updateVisibility(uiCommandBuilder, visible);
         hud.update(false, uiCommandBuilder);
+    }
+
+    private static List<EasyWaterHud> snapshotHuds() {
+        synchronized (hudMap) {
+            return new ArrayList<>(hudMap.values());
+        }
+    }
+
+    static public void updateAllHudPositions(HudPosition position) {
+        for (EasyWaterHud hud : snapshotHuds()) {
+            if (hud == null) continue;
+            UICommandBuilder cmd = new UICommandBuilder();
+            hud.updateHudPosition(cmd, position);
+            hud.update(false, cmd);
+        }
+    }
+
+    static public void refreshAllBars() {
+        for (EasyWaterHud hud : snapshotHuds()) {
+            if (hud == null) continue;
+            UICommandBuilder cmd = new UICommandBuilder();
+            hud.updateThirstLevel(cmd, hud.thirstLevel);
+            hud.update(false, cmd);
+        }
+        EasyCombinedHud.refreshAllThirstBars();
     }
 }

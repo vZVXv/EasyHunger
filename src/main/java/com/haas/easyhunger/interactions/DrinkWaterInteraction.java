@@ -2,6 +2,7 @@ package com.haas.easyhunger.interactions;
 
 import com.haas.easyhunger.EasyHunger;
 import com.haas.easyhunger.components.ThirstComponent;
+import com.haas.easyhunger.config.EasyHungerConfig;
 import com.haas.easyhunger.ui.EasyWaterHud;
 import com.haas.easyhunger.utils.WaterPurityUtils;
 import com.hypixel.hytale.codec.Codec;
@@ -26,14 +27,14 @@ public class DrinkWaterInteraction extends SimpleInstantInteraction {
     private float thirstRestoreAmount = 0.0f;
 
     public static final BuilderCodec<DrinkWaterInteraction> CODEC =
-        ((BuilderCodec.Builder) ((BuilderCodec.Builder) BuilderCodec.builder(
+        ((BuilderCodec.Builder<DrinkWaterInteraction>) BuilderCodec.builder(
             DrinkWaterInteraction.class,
             DrinkWaterInteraction::new,
             SimpleInstantInteraction.CODEC)
             .append(new KeyedCodec<>("ThirstRestoreAmount", Codec.FLOAT),
                 (interaction, value) -> interaction.thirstRestoreAmount = value,
                 interaction -> interaction.thirstRestoreAmount)
-            .add())
+            .add()
         ).build();
 
     public DrinkWaterInteraction() {
@@ -59,8 +60,11 @@ public class DrinkWaterInteraction extends SimpleInstantInteraction {
                 return;
             }
 
+            StartDrinkingInteraction.clearActive(playerRef);
+
+            EasyHungerConfig cfg = EasyHunger.get().getConfig();
             ThirstComponent thirst = store.getComponent(entityRef, ThirstComponent.getComponentType());
-            if (thirst != null) {
+            if (thirst != null && cfg.isThirstEnabled()) {
                 Item item = context.getOriginalItemType();
                 String itemId = (item != null) ? item.getId() : null;
                 if (itemId == null && context.getHeldItem() != null) {
@@ -68,26 +72,30 @@ public class DrinkWaterInteraction extends SimpleInstantInteraction {
                 }
 
                 WaterPurityUtils.WaterType waterType = WaterPurityUtils.fromItemId(itemId);
-                boolean isSalt = EasyHunger.get().getConfig().isWaterPurityEnabled()
-                        && waterType == WaterPurityUtils.WaterType.SALT;
+                boolean purityOn = cfg.isWaterPurityEnabled();
+                boolean isSalt = purityOn && waterType == WaterPurityUtils.WaterType.SALT;
+                boolean hasPoisonRisk = purityOn && waterType.getPoisonChance() > 0.0f;
 
-                float max = EasyHunger.get().getConfig().getMaxThirst();
-                if (isSalt || thirst.getThirstLevel() < max) {
-                    float restoreAmount = (this.thirstRestoreAmount > 0) ? this.thirstRestoreAmount : 15.0f;
-
-                    if (itemId != null) {
-                        String cleanId = itemId.startsWith("*") ? itemId.substring(1) : itemId;
-                        Float configValue = EasyHunger.get().getDrinksConfig().getDrinkValue(cleanId);
-                        if (configValue <= 0 && cleanId.contains(":")) {
-                            String baseId = cleanId.substring(0, cleanId.indexOf(":"));
-                            configValue = EasyHunger.get().getDrinksConfig().getDrinkValue(baseId);
-                        }
-                        if (configValue > 0) {
-                            restoreAmount = configValue;
-                        }
+                float restoreAmount = this.thirstRestoreAmount;
+                if (itemId != null) {
+                    String cleanId = itemId.startsWith("*") ? itemId.substring(1) : itemId;
+                    var drinksCfg = EasyHunger.get().getDrinksConfig();
+                    Float configValue = drinksCfg.getDrinkValue(cleanId);
+                    if (configValue <= 0.0f && cleanId.contains(":")) {
+                        String baseId = cleanId.substring(0, cleanId.indexOf(":"));
+                        configValue = drinksCfg.getDrinkValue(baseId);
                     }
+                    if (configValue > 0.0f) {
+                        restoreAmount = configValue;
+                    } else if (drinksCfg.getDrinkValues().containsKey(cleanId)) {
+                        restoreAmount = 0.0f;
+                    }
+                }
 
-                    WaterPurityUtils.consumeWater(entityRef, accessor, playerRef, thirst, restoreAmount, waterType);
+                float max = cfg.getMaxThirst();
+                if (isSalt || hasPoisonRisk || (restoreAmount > 0.0f && thirst.getThirstLevel() < max)) {
+                    float effectiveRestore = thirst.getThirstLevel() < max ? restoreAmount : 0.0f;
+                    WaterPurityUtils.consumeWater(entityRef, accessor, playerRef, thirst, effectiveRestore, waterType);
                 }
 
                 EasyWaterHud.updatePlayerThirstPreview(playerRef, 0.0f);

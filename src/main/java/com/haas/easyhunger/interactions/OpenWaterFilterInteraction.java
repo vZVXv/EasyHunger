@@ -14,7 +14,6 @@ import com.hypixel.hytale.protocol.WaitForDataFrom;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.InteractionContext;
 import com.hypixel.hytale.server.core.entity.entities.Player;
-import com.hypixel.hytale.server.core.inventory.Inventory;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.CooldownHandler;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.SimpleInstantInteraction;
@@ -75,13 +74,7 @@ public class OpenWaterFilterInteraction extends SimpleInstantInteraction {
                 return;
             }
 
-            Inventory inv = player.getInventory();
-            if (inv == null) {
-                context.getState().state = InteractionState.Failed;
-                return;
-            }
-
-            List<WaterFilterUtils.EligibleTarget> targets = WaterFilterUtils.findEligibleWaterskins(inv);
+            List<WaterFilterUtils.EligibleTarget> targets = WaterFilterUtils.findEligibleWaterskins(commandBuffer, ref);
             if (targets.isEmpty()) {
                 playerRef.sendMessage(Message.raw(WaterPurityUtils.tr(
                         playerRef.getLanguage(),
@@ -91,7 +84,7 @@ public class OpenWaterFilterInteraction extends SimpleInstantInteraction {
                 return;
             }
 
-            int heldSection = WaterFilterUtils.resolveSectionIndex(inv, context.getHeldItemContainer());
+            int heldSection = WaterFilterUtils.resolveSectionIndex(commandBuffer, ref, context.getHeldItemContainer());
             short heldSlot = context.getHeldItemSlot();
             EntityStore entityStore = commandBuffer.getExternalData();
             World world = entityStore.getWorld();

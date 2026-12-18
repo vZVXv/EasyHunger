@@ -2,6 +2,112 @@
 
 
 
+
+
+## EasyHunger Revived v1.3.2
+
+### Water Poisoning Rebalance & Live Customization
+
+- **Doubled Poison Severity (x2 Duration, x2 Damage):**
+
+- **Stage I (WaterPoison_T1):** 30s duration, 2 HP every 3s.
+
+- **Stage II (WaterPoison_T2):** 40s duration, 4 HP every 2s.
+
+- **Stage III (WaterPoison_T3):** 50s duration, 6 HP every 2s.
+
+- **Configurable Poison Tiers:** Added duration and damage settings for all three water poisoning tiers (WaterPoisonT1–T3) with live runtime syncing to EntityEffect assets.
+
+### Expanded Survival & Water Configuration
+
+- **Non-Lethal Survival Toggles:** Added StarvationLethal and ThirstLethal — when disabled, starvation and dehydration stop at 1 HP instead of killing the player.
+
+- **Respawn Levels:** Added RespawnHungerPercent and RespawnThirstPercent (0–100%) to control how much hunger and thirst are restored after respawning.
+
+- **Water & Filtration Tuning:**
+
+- Configurable poisoning chances (0–100%) for **River** (20%), **Raw** (35%), and **Swamp** (80%) water.
+
+- Configurable SaltWaterPenalty (default 3.0), DirectDrinkRestore (default 6.0), and WaterFilterSipLoss (0–9, default 3).
+
+- **Well-Fed Buff Strength:** Added WellFedHealthRegen (default 0.5 HP/s) and WellFedStaminaRegen (default 0.2 Stamina/s) with live syncing to Nourished / Hydrated effects.
+
+- **In-Game Access to Existing Settings:** Exposed ThirstEnabled, HudPosition (TOP / BOTTOM with instant live HUD repositioning), BiomeModifiersEnabled, and PauseWhileSleeping directly inside /ehconfig.
+
+### Configuration UI (/ehconfig) & Localization
+
+- **3-Column Card Grid:** Redesigned the Config tab into a wider 3-column layout organizing all 6 categories (Hunger, Well-Fed Buffs, Water & Purity, General, World & AFK, Thirst, and Water Poisoning Tiers) onto a single screen without scrolling.
+
+- **Reset to Defaults:** Added a Reset button in the bottom-right corner that restores all config values, biome modifiers, dynamic effects, recipes, HUD position, and HUD bars to defaults.
+
+- **Full Localization:** Added en-US, ru-RU, and pt-BR translations for all new settings, tooltips, sections, and buttons, and updated WellFedShowIcons and EasyHunger_WaterFilter descriptions to match the new configurable behavior.
+
+### Bug Fixes
+
+- **Dirty Water Poisoning at Full Thirst:** Fixed DrinkWaterInteraction skipping poisoning checks when drinking contaminated water at max thirst; also stopped unconfigured non-drink items from receiving a default +15 thirst restore or showing thirst previews on non-drink potions.
+
+- **Double Thirst Restore Prevention:** Added active drink-session tracking in StartDrinkingInteraction so EasyThirstHandler skips modded drinks already handled by EasyHunger_DrinkWater.
+
+- **Explicit Zero Override in DrinksConfig:** Fixed getDrinkValue() falling back to prefix matches when an exact item ID was explicitly set to 0.
+
+- **Locale-Safe Value Formatting in /ehconfig:** Switched item value formatting to Locale.US with up to 2 decimal places (%.2f), fixing decimal-comma parse failures on non-US system locales and preserving fractional values such as 3.75.
+
+- **HUD Clamping & Live Scaling:** Clamped hunger/thirst progress bars and previews to [0.0, 1.0] and added live bar refreshes when changing MaxHunger or MaxThirst in /ehconfig.
+
+- **Input Validation & Search Fixes:** Added range, NaN, Infinity, and negative-value validation across /ehconfig fields, added .trim() to live item search, and guarded inventory slot index parsing.
+
+- **Direct-Drink Safety & Dynamic Prompt Severity:** Direct-drink prompt color now dynamically reflects configured poison risk (turning green when a water type is configured to 0%), and DirectDrinkSystem now blocks drinking while dead (DeathComponent check).
+
+- **Reversible Recipe Syncing:** Unified thirst container (EasyHunger_Odre_Empty, EasyHunger_WaterBowl_Empty, Well_*) and water-purity recipe hiding/restoring in WaterPurityRecipeManager, replacing one-way reflection pruning so toggling ThirstEnabled in /ehconfig cleanly hides and restores all related recipes.
+
+### Performance, Thread Safety & Cleanup
+
+- **Protection Checks Optimization:** Rewrote HungerProtectionUtils to probe optional SafeAreas / Essentials integrations once, cache reflected methods, use an O(1) fast path when neither mod is installed, and store player cache in a synchronized WeakHashMap.
+
+- **Inventory Handler Optimization:** Eliminated transaction.toString() allocations and redundant store lookups in EasyHungerFoodHandler and EasyThirstHandler by inspecting transaction classes and chunk components directly.
+
+- **Thread Safety & Memory Leak Fixes:** Converted HUD maps (EasyCombinedHud, EasyHungerHud, EasyWaterHud), DirectDrinkSystem, BoilDurabilitySystem, EasyHungerJumpSystem, and EasyHungerBlockPlaceSystem trackers to synchronized WeakHashMap instances, and added stale-entry cleanup to FilterDurabilitySystem.
+
+- **Dead Code & Unused Asset Removal:** Removed unused assets (WellFed.json, EasyHunger_Flask_Empty.json, EasyHunger_Odre.png, legacy Server/Patch/*.json), redundant HUD provider classes (HudProvider, DefaultHudProvider, MultipleHudProvider), dead methods/branches/imports, and obsolete localization keys.
+
+---
+## EasyHunger Revived v1.3.1
+
+### Hytale 0.8.3 Compatibility
+
+- ECS Inventory API Migration: Migrated all inventory operations from the deprecated Inventory class (marked for removal in Hytale 0.8.3) to the new InventoryComponent ECS components (Hotbar, Storage, Backpack, Utility, getItemInHand, and HOTBAR_FIRST combined containers), resolving all 34 removal warnings.
+
+- Manifest Update: Updated minimum ServerVersion requirement to ^0.8.3.
+
+### Bug Fixes
+
+- Thirst-Disabled Mode Fixes: Removed ThirstComponent as a hard query requirement in OnDeathSystem and WellFedSystem so hunger properly resets on respawn and the Nourished health regeneration buff works when ThirstEnabled = false.
+
+- Starving Debuff Cleanup: Fixed the Starving effect remaining active alongside Hungry when recovering hunger above 0 while still below HungryThreshold.
+
+- Deterministic Biome Priority: Switched BiomeModifiersConfig maps from HashMap to LinkedHashMap with specific biome keywords ordered ahead of generic terrain types (e.g., Oasis before Desert; River, Swamp, and Frozen before Forest/Canyon).
+
+- Command & Config Validation:
+
+- Updated /hset and /wset to validate against configured MaxHunger / MaxThirst instead of a hardcoded 0–100 range and sync the exact clamped value to the HUD.
+
+- Added range validation in /ehconfig (preventing invalid values such as MaxHunger <= 0 or StarvationTickRate < 0.1) and preserved item list order using LinkedHashMap.
+
+- Fixed /eh addall to respect explicit numeric overrides and accurately report quality-scaled additions.
+
+- Recipe Sync with Thirst Disabled: WaterPurityRecipeManager now also hides water-filter and boiling recipes when ThirstEnabled = false.
+
+- Memory & Performance: Replaced static ConcurrentHashMap<PlayerRef, ...> trackers in DirectDrinkSystem with synchronized WeakHashMap instances, cached ActiveEntityEffect.entityEffectId reflection lookup with null-safe checks in EasyHungerUtils, removed a duplicate PlayerRef query entry in StarveSystem, and removed unused EasyHungerPlacementHandler.
+
+### Defaults & Localization
+
+- Well-Fed Icons Default: Changed WellFedShowIcons default value to false (regeneration stays active without cluttering the HUD by default).
+
+- Status Effect Localization: Added standard entityEffects.* translations in en-US, ru-RU, and pt-BR for WaterPoison_T1/T2/T3, Hungry, Starving, Dehydrated, Nourished, Hydrated, and WellFed.
+
+- Logging & Text Fixes: Changed EasyHunger.logInfo from WARNING to INFO level and fixed the en-US tooltip typo on EasyHunger_Flask_Filled ("restore thirst").
+
+---
 ## What's New in v1.3.0 (Revived)
 
 - **Portable Charcoal Water Filter:**

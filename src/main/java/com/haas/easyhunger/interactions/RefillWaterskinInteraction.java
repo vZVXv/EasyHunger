@@ -7,6 +7,7 @@ import com.hypixel.hytale.codec.KeyedCodec;
 import com.hypixel.hytale.codec.builder.BuilderCodec;
 import com.hypixel.hytale.codec.codecs.array.ArrayCodec;
 import com.hypixel.hytale.component.CommandBuffer;
+import com.hypixel.hytale.component.ComponentAccessor;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.protocol.InteractionState;
 import com.hypixel.hytale.protocol.InteractionSyncData;
@@ -15,6 +16,7 @@ import com.hypixel.hytale.protocol.WaitForDataFrom;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.InteractionContext;
 import com.hypixel.hytale.server.core.entity.entities.Player;
+import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.hypixel.hytale.server.core.inventory.transaction.ItemStackSlotTransaction;
@@ -134,7 +136,7 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
                 }
                 context.setHeldItem(filled);
             } else {
-                if (!placeInFirstEmptySlot(player, filled)) {
+                if (!placeInFirstEmptySlot(commandBuffer, ref, filled)) {
                     if (playerRef != null) {
                         playerRef.sendMessage(Message.raw(WaterPurityUtils.tr(
                                 playerRef.getLanguage(),
@@ -156,7 +158,7 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
                 String msg;
                 if (waterType == WaterPurityUtils.WaterType.SALT) {
                     msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillSalt", "Filled: {0} water (distill in a Furnace).", typeName);
-                } else if (waterType.poisonChance <= 0.0f) {
+                } else if (waterType.getPoisonChance() <= 0.0f) {
                     msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillSafe", "Filled: {0} water (clean).", typeName);
                 } else if (EasyHunger.get().getConfig().isShowWaterPoisonChance()) {
                     msg = WaterPurityUtils.tr(lang, "easyhunger.water.msg.refillRisk", "Filled: {0} water (poison risk: {1}%).", typeName, waterType.getRiskPercent());
@@ -175,18 +177,20 @@ public class RefillWaterskinInteraction extends SimpleInstantInteraction {
         }
     }
 
-    private boolean placeInFirstEmptySlot(Player player, ItemStack item) {
-        if (player.getInventory() == null) return false;
-        if (tryInsertIntoContainer(player.getInventory().getHotbar(), 9, item)) return true;
-        return tryInsertIntoContainer(player.getInventory().getStorage(), 36, item);
+    private boolean placeInFirstEmptySlot(ComponentAccessor<EntityStore> accessor, Ref<EntityStore> ref, ItemStack item) {
+        InventoryComponent.Hotbar hotbar = accessor.getComponent(ref, InventoryComponent.Hotbar.getComponentType());
+        if (hotbar != null && tryInsertIntoContainer(hotbar.getInventory(), item)) return true;
+        InventoryComponent.Storage storage = accessor.getComponent(ref, InventoryComponent.Storage.getComponentType());
+        return storage != null && tryInsertIntoContainer(storage.getInventory(), item);
     }
 
-    private boolean tryInsertIntoContainer(ItemContainer container, int size, ItemStack item) {
+    private boolean tryInsertIntoContainer(ItemContainer container, ItemStack item) {
         if (container == null) return false;
-        for (int i = 0; i < size; i++) {
-            ItemStack existing = container.getItemStack((short) i);
+        short cap = container.getCapacity();
+        for (short i = 0; i < cap; i++) {
+            ItemStack existing = container.getItemStack(i);
             if (existing == null || existing.isEmpty()) {
-                ItemStackSlotTransaction tx = container.setItemStackForSlot((short) i, item);
+                ItemStackSlotTransaction tx = container.setItemStackForSlot(i, item);
                 if (tx != null && tx.succeeded()) return true;
             }
         }

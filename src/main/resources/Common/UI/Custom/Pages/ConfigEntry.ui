@@ -1,30 +1,30 @@
 $C = "../Common.ui";
 
-// Config entry row template
+// Config entry row template (3-column layout, compact wall-to-wall)
 Group {
-  Anchor: (Height: 32, Bottom: 3);
+  Anchor: (Height: 37, Bottom: 3);
   LayoutMode: Left;
   Background: (Color: #0e1420(0.78));
   OutlineColor: #2a394d;
   OutlineSize: 1;
-  Padding: (Horizontal: 10, Vertical: 3);
+  Padding: (Horizontal: 8, Vertical: 3);
   TooltipText: "";
 
   Label #ConfigLabel {
     Text: "Setting Name";
-    Style: (FontSize: 12, TextColor: #d1dce8, VerticalAlignment: Center);
-    Anchor: (Width: 430);
+    Style: (FontSize: 13, TextColor: #d1dce8, VerticalAlignment: Center);
+    Anchor: (Width: 288);
   }
 
   Label { FlexWeight: 1; }
 
   TextField #ConfigValue {
     Value: "0";
-    Anchor: (Width: 120, Height: 24, Vertical: 0);
+    Anchor: (Width: 80, Height: 26, Vertical: 0);
     Background: (Color: #0a1019);
     OutlineColor: #3a5a7a;
     OutlineSize: 1;
-    Padding: (Left: 8);
+    Padding: (Left: 6);
     Style: $C.@DefaultInputFieldStyle;
   }
 }

@@ -9,10 +9,8 @@ import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageSystems;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageModule;
-import com.hypixel.hytale.server.core.modules.entity.damage.DamageCause;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import com.haas.easyhunger.config.EasyHungerConfig;
 import com.haas.easyhunger.EasyHunger;
 import com.haas.easyhunger.EasyHungerUtils;
 import com.haas.easyhunger.ui.EasyWaterHud;
@@ -22,6 +20,9 @@ import com.hypixel.hytale.protocol.MovementStates;
 import com.haas.easyhunger.utils.HungerProtectionUtils;
 import com.haas.easyhunger.utils.BiomeUtils;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
+import com.hypixel.hytale.server.core.modules.entitystats.EntityStatMap;
+import com.hypixel.hytale.server.core.modules.entitystats.EntityStatValue;
+import com.hypixel.hytale.server.core.modules.entitystats.asset.DefaultEntityStatTypes;
 import org.checkerframework.checker.nullness.compatqual.NonNullDecl;
 
 import javax.annotation.Nonnull;
@@ -147,8 +148,20 @@ public class EasyThirstSystem extends EntityTickingSystem<EntityStore> {
             if (effectController != null && !EasyHungerUtils.activeEntityEffectIsDehydrated(effectController)) {
                 effectController.addEffect(ref, EasyHungerUtils.getDehydratedEntityEffect(), commandBuffer);
             }
-            Damage damage = new Damage(Damage.NULL_SOURCE, EasyHungerUtils.getThirstDamageCause(), EasyHunger.get().getConfig().getThirstDamage());
-            DamageSystems.executeDamage(ref, commandBuffer, damage);
+            float rawDamage = EasyHunger.get().getConfig().getThirstDamage();
+            if (!EasyHunger.get().getConfig().isThirstLethal()) {
+                EntityStatMap statMap = archetypeChunk.getComponent(index, EntityStatMap.getComponentType());
+                if (statMap != null) {
+                    EntityStatValue hpStat = statMap.get(DefaultEntityStatTypes.getHealth());
+                    if (hpStat != null) {
+                        rawDamage = Math.min(rawDamage, Math.max(0.0f, hpStat.get() - 1.0f));
+                    }
+                }
+            }
+            if (rawDamage > 0.01f) {
+                Damage damage = new Damage(Damage.NULL_SOURCE, EasyHungerUtils.getThirstDamageCause(), rawDamage);
+                DamageSystems.executeDamage(ref, commandBuffer, damage);
+            }
         }
         // Remove effects if thirst is sufficient
         else if (thirstLevel >= thirstyThreshold) {

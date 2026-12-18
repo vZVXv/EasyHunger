@@ -12,6 +12,7 @@ import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.EntityEffect;
+import com.hypixel.hytale.server.core.asset.type.entityeffect.config.OverlapBehavior;
 import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
 import com.hypixel.hytale.server.core.asset.type.fluid.FluidTicker;
 import com.hypixel.hytale.server.core.entity.effect.ActiveEntityEffect;
@@ -63,7 +64,30 @@ public class WaterPurityUtils {
         }
 
         public int getRiskPercent() {
+            EasyHunger plugin = EasyHunger.get();
+            if (plugin != null && plugin.getConfig() != null) {
+                EasyHungerConfig cfg = plugin.getConfig();
+                switch (this) {
+                    case RIVER: return Math.max(0, Math.min(100, cfg.getRiverPoisonChance()));
+                    case MURKY: return Math.max(0, Math.min(100, cfg.getRawPoisonChance()));
+                    case SWAMP: return Math.max(0, Math.min(100, cfg.getSwampPoisonChance()));
+                    case SALT: return 100;
+                    default: return 0;
+                }
+            }
             return Math.round(poisonChance * 100.0f);
+        }
+
+        public float getPoisonChance() {
+            return getRiskPercent() / 100.0f;
+        }
+
+        public int getEffectiveDangerLevel() {
+            if (this == SALT) return 2;
+            int pct = getRiskPercent();
+            if (pct <= 0) return 0;
+            if (pct >= 60) return 2;
+            return 1;
         }
     }
 
@@ -93,15 +117,6 @@ public class WaterPurityUtils {
         return cachedWaterFluidIds;
     }
 
-    public static WaterType classify(World world, int x, int y, int z) {
-        EasyHungerConfig cfg = EasyHunger.get().getConfig();
-        if (!cfg.isWaterPurityEnabled()) {
-            return WaterType.CLEAN;
-        }
-
-        String biome = BiomeUtils.getBiomeNameAt(world, new Vector3d(x, y, z));
-        return classifyByBiomeAndY(biome, y, cfg.getSpringWaterMaxY());
-    }
 
     public static WaterType classifyByBiomeAndY(@Nullable String biomeName, int y, int springMaxY) {
         String lower = biomeName != null ? biomeName.toLowerCase(Locale.ROOT) : "";
@@ -211,7 +226,7 @@ public class WaterPurityUtils {
         EffectControllerComponent effCtrl = accessor.getComponent(ref, EffectControllerComponent.getComponentType());
 
         if (purityOn && type == WaterType.SALT) {
-            thirst.dehydrate(3.0f);
+            thirst.dehydrate(cfg.getSaltWaterPenalty());
             EasyWaterHud.updatePlayerThirstLevel(playerRef, thirst.getThirstLevel());
             if (effCtrl != null) {
                 effCtrl.addEffect(ref, EasyHungerUtils.getDehydratedEntityEffect(), accessor);
@@ -225,8 +240,9 @@ public class WaterPurityUtils {
             EasyWaterHud.updatePlayerThirstLevel(playerRef, thirst.getThirstLevel());
         }
 
-        if (purityOn && type.poisonChance > 0.0f && type != WaterType.SALT) {
-            if (ThreadLocalRandom.current().nextFloat() < type.poisonChance) {
+        float chance = type.getPoisonChance();
+        if (purityOn && chance > 0.0f && type != WaterType.SALT) {
+            if (ThreadLocalRandom.current().nextFloat() < chance) {
                 int stage = escalatePoison(ref, accessor, effCtrl);
                 if (stage > 0) {
                     String roman = stage == 1 ? "I" : (stage == 2 ? "II" : "III");
@@ -257,8 +273,15 @@ public class WaterPurityUtils {
             }
         }
 
+        EasyHungerUtils.syncDynamicEffects();
+        EasyHungerConfig cfg = EasyHunger.get().getConfig();
+
         int nextStage = Math.min(3, currentStage + 1);
         String nextId = nextStage == 1 ? POISON_T1_ID : (nextStage == 2 ? POISON_T2_ID : POISON_T3_ID);
+        float duration = nextStage == 1
+                ? cfg.getWaterPoisonT1Duration()
+                : (nextStage == 2 ? cfg.getWaterPoisonT2Duration() : cfg.getWaterPoisonT3Duration());
+
         EntityEffect nextEffect = EntityEffect.getAssetMap().getAsset(nextId);
         if (nextEffect == null) {
             EasyHunger.logInfo("WaterPoison effect not found: " + nextId);
@@ -275,7 +298,10 @@ public class WaterPurityUtils {
             }
         }
 
-        effCtrl.addEffect(ref, nextEffect, accessor);
+        OverlapBehavior overlap = nextEffect.getOverlapBehavior() != null
+                ? nextEffect.getOverlapBehavior()
+                : OverlapBehavior.OVERWRITE;
+        effCtrl.addEffect(ref, nextEffect, Math.max(1.0f, duration), overlap, accessor);
         return nextStage;
     }
 
@@ -295,7 +321,7 @@ public class WaterPurityUtils {
         if (type == WaterType.SALT) {
             return tr(language, "easyhunger.water.prompt.salt", "[F] Drink water ({0} — dehydrating!)", typeName);
         }
-        if (type.poisonChance <= 0.0f) {
+        if (type.getPoisonChance() <= 0.0f) {
             return tr(language, "easyhunger.water.prompt.safe", "[F] Drink water ({0} — clean)", typeName);
         }
         if (!showChance) {

@@ -17,12 +17,18 @@ import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.asset.type.item.config.Item;
+import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.haas.easyhunger.EasyHunger;
+import com.haas.easyhunger.EasyHungerUtils;
+import com.haas.easyhunger.config.HudPosition;
 
 import javax.annotation.Nonnull;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -122,9 +128,11 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
 
         cmd.set("#SecHungerTitle.Text", tr(language, "easyhunger.ui.sec.hunger", "HUNGER"));
         cmd.set("#SecThirstTitle.Text", tr(language, "easyhunger.ui.sec.thirst", "THIRST"));
+        cmd.set("#PresetReset.Text", tr(language, "easyhunger.ui.presets.reset", "RESET"));
         cmd.set("#SecWaterTitle.Text", tr(language, "easyhunger.ui.sec.water", "WATER & PURITY"));
+        cmd.set("#SecPoisonTitle.Text", tr(language, "easyhunger.ui.sec.poison", "WATER POISONING TIERS"));
         cmd.set("#SecWellFedTitle.Text", tr(language, "easyhunger.ui.sec.wellfed", "WELL-FED BUFFS"));
-        cmd.set("#SecIdleTitle.Text", tr(language, "easyhunger.ui.sec.idle", "AFK / IDLE PAUSE"));
+        cmd.set("#SecIdleTitle.Text", tr(language, "easyhunger.ui.sec.general", "GENERAL, WORLD & AFK"));
     }
 
     @Override
@@ -160,7 +168,7 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
 
         Player player = store.getComponent(ref, Player.getComponentType());
         if (player != null) {
-            renderInventory(cmd, evt, player);
+            renderInventory(cmd, evt, store, ref);
         }
 
         Map<String, Float> allItems = activeTab.equals("foods")
@@ -200,7 +208,7 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
                 return id.contains(query) || displayName.contains(query);
             })
             .filter(e -> matchesCategory(e.getKey()))
-            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, LinkedHashMap::new));
 
         itemIds.clear();
 
@@ -356,12 +364,26 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             handleAdd(data);
             rebuild(ref, store);
         } else if (data.action.startsWith("invSlot:")) {
-            int slot = Integer.parseInt(data.action.substring(8));
-            ItemStack stack;
+            int slot;
+            try {
+                slot = Integer.parseInt(data.action.substring(8));
+            } catch (NumberFormatException e) {
+                return;
+            }
+            ItemStack stack = null;
             if (slot < 36) {
-                stack = player.getInventory().getStorage().getItemStack((short) slot);
+                InventoryComponent.Storage storageComp = store.getComponent(ref, InventoryComponent.Storage.getComponentType());
+                ItemContainer storage = storageComp != null ? storageComp.getInventory() : null;
+                if (storage != null && slot >= 0 && slot < storage.getCapacity()) {
+                    stack = storage.getItemStack((short) slot);
+                }
             } else {
-                stack = player.getInventory().getHotbar().getItemStack((short)(slot - 36));
+                InventoryComponent.Hotbar hotbarComp = store.getComponent(ref, InventoryComponent.Hotbar.getComponentType());
+                ItemContainer hotbar = hotbarComp != null ? hotbarComp.getInventory() : null;
+                short hbSlot = (short) (slot - 36);
+                if (hotbar != null && hbSlot >= 0 && hbSlot < hotbar.getCapacity()) {
+                    stack = hotbar.getItemStack(hbSlot);
+                }
             }
             if (stack != null && !stack.isEmpty()) {
                 UICommandBuilder cmd = new UICommandBuilder();
@@ -379,6 +401,8 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             handleSetConfig(data);
         } else if (data.action.equals("toggleConfig")) {
             handleToggleConfig(data);
+        } else if (data.action.startsWith("preset:")) {
+            handlePreset(data.action.substring(7), ref, store);
         }
     }
 
@@ -387,7 +411,7 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         UIEventBuilder evt = new UIEventBuilder();
 
         String language = playerRef.getLanguage();
-        String query = searchQuery.toLowerCase();
+        String query = searchQuery.toLowerCase().trim();
 
         Map<String, Float> allItems = activeTab.equals("foods")
             ? EasyHunger.get().getFoodsConfig().getFoodValues()
@@ -409,7 +433,7 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
                 return id.contains(query) || displayName.contains(query);
             })
             .filter(e -> matchesCategory(e.getKey()))
-            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, LinkedHashMap::new));
 
         cmd.clear("#ItemList");
         itemIds.clear();
@@ -459,47 +483,78 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
 
     private void buildConfigSection(UICommandBuilder cmd, UIEventBuilder evt, String language) {
         var config = EasyHunger.get().getConfig();
+        var biomeCfg = EasyHunger.get().getBiomeConfig();
         String onText = tr(language, "easyhunger.ui.toggle.on", "ON");
         String offText = tr(language, "easyhunger.ui.toggle.off", "OFF");
+        String topText = tr(language, "easyhunger.ui.hud.top", "TOP");
+        String bottomText = tr(language, "easyhunger.ui.hud.bottom", "BOTTOM");
+
+        evt.addEventBinding(CustomUIEventBindingType.Activating, "#PresetReset", EventData.of("Action", "preset:reset"), false);
 
         // 1. Hunger
-        appendConfigGroup(cmd, evt, "#SecHungerItems", language, onText, offText, new String[][] {
+        appendConfigGroup(cmd, evt, "#SecHungerItems", language, onText, offText, topText, bottomText, new String[][] {
             {"MaxHunger", "Max Hunger", String.valueOf(config.getMaxHunger()), "Maximum hunger level the player can have.", "num"},
             {"StarvationTickRate", "Starvation Tick Rate", String.valueOf(config.getStarvationTickRate()), "How often (in seconds) hunger decreases.", "num"},
             {"StarvationPerTick", "Starvation Per Tick", String.valueOf(config.getStarvationPerTick()), "Amount of hunger lost per tick.", "num"},
             {"StarvationDamage", "Starvation Damage", String.valueOf(config.getStarvationDamage()), "Damage taken when hunger reaches zero.", "num"},
+            {"StarvationLethal", "Lethal Starvation", String.valueOf(config.isStarvationLethal()), "If OFF, starvation leaves you at 1 HP instead of killing you.", "bool"},
             {"HungryThreshold", "Hungry Threshold", String.valueOf(config.getHungryThreshold()), "Hunger level where warnings start appearing.", "num"},
             {"BlockBreakHungerCost", "Block Break Hunger Cost", String.valueOf(config.getBlockBreakHungerCost()), "Hunger consumed when breaking blocks.", "num"},
             {"JumpHungerCost", "Jump Hunger Cost", String.valueOf(config.getJumpHungerCost()), "Hunger consumed when jumping.", "num"},
-            {"StarvationStaminaModifier", "Stamina Modifier", String.valueOf(config.getStarvationStaminaModifier()), "How much stamina depletion affects hunger decay.", "num"}
+            {"StarvationStaminaModifier", "Stamina Modifier", String.valueOf(config.getStarvationStaminaModifier()), "How much stamina depletion affects hunger decay.", "num"},
+            {"RespawnHungerPercent", "Respawn Hunger (%)", String.valueOf(config.getRespawnHungerPercent()), "Percentage of max hunger restored after respawning (0-100).", "num"}
         });
 
         // 2. Thirst
-        appendConfigGroup(cmd, evt, "#SecThirstItems", language, onText, offText, new String[][] {
+        appendConfigGroup(cmd, evt, "#SecThirstItems", language, onText, offText, topText, bottomText, new String[][] {
+            {"ThirstEnabled", "Thirst System Enabled", String.valueOf(config.isThirstEnabled()), "Enable or disable the thirst system (rejoin world to update HUD bars).", "bool"},
             {"MaxThirst", "Max Thirst", String.valueOf(config.getMaxThirst()), "Maximum thirst level the player can have.", "num"},
             {"ThirstDecayRate", "Thirst Decay Rate", String.valueOf(config.getThirstDecayRate()), "Amount of thirst lost per tick.", "num"},
             {"SprintThirstMultiplier", "Sprint Thirst Multiplier", String.valueOf(config.getSprintThirstMultiplier()), "Multiplier applied to thirst decay when sprinting.", "num"},
             {"ThirstDamage", "Thirst Damage", String.valueOf(config.getThirstDamage()), "Damage taken when thirst reaches zero.", "num"},
-            {"ThirstyThreshold", "Thirsty Threshold", String.valueOf(config.getThirstyThreshold()), "Thirst level where warnings start appearing.", "num"}
+            {"ThirstLethal", "Lethal Dehydration", String.valueOf(config.isThirstLethal()), "If OFF, dehydration leaves you at 1 HP instead of killing you.", "bool"},
+            {"ThirstyThreshold", "Thirsty Threshold", String.valueOf(config.getThirstyThreshold()), "Thirst level where warnings start appearing.", "num"},
+            {"RespawnThirstPercent", "Respawn Thirst (%)", String.valueOf(config.getRespawnThirstPercent()), "Percentage of max thirst restored after respawning (0-100).", "num"}
         });
 
         // 3. Water & Purity
-        appendConfigGroup(cmd, evt, "#SecWaterItems", language, onText, offText, new String[][] {
+        appendConfigGroup(cmd, evt, "#SecWaterItems", language, onText, offText, topText, bottomText, new String[][] {
             {"DirectDrinkEnabled", "Direct Water Drinking", String.valueOf(config.isDirectDrinkEnabled()), "Allow crouching + F with an empty hand to drink directly from water blocks.", "bool"},
+            {"DirectDrinkRestore", "Direct Drink Restore", String.valueOf(config.getDirectDrinkRestore()), "Thirst restored when drinking directly from water blocks.", "num"},
             {"WaterPurityEnabled", "Water Purity & Poisoning", String.valueOf(config.isWaterPurityEnabled()), "Enable biome-based water quality, escalating poisoning, and boiling recipes.", "bool"},
             {"ShowWaterPoisonChance", "Show Water Poison %", String.valueOf(config.isShowWaterPoisonChance()), "Show exact poisoning percentage in water HUD prompts and refill messages.", "bool"},
-            {"SpringWaterMaxY", "Spring Water Max Y", String.valueOf(config.getSpringWaterMaxY()), "Maximum Y coordinate where non-ocean water counts as pure underground Spring Water.", "num"}
+            {"SpringWaterMaxY", "Spring Water Max Y", String.valueOf(config.getSpringWaterMaxY()), "Maximum Y coordinate where non-ocean water counts as pure underground Spring Water.", "num"},
+            {"WaterFilterSipLoss", "Filter Sip Loss", String.valueOf(config.getWaterFilterSipLoss()), "How many sips are lost when purifying a waterskin with a Water Filter.", "num"},
+            {"SaltWaterPenalty", "Salt Water Penalty", String.valueOf(config.getSaltWaterPenalty()), "Thirst drained when drinking salt water.", "num"},
+            {"RiverPoisonChance", "River Water Poison (%)", String.valueOf(config.getRiverPoisonChance()), "Chance (0-100%) to get poisoned from river/lake water.", "num"},
+            {"RawPoisonChance", "Raw Water Poison (%)", String.valueOf(config.getRawPoisonChance()), "Chance (0-100%) to get poisoned from untreated surface water.", "num"},
+            {"SwampPoisonChance", "Swamp Water Poison (%)", String.valueOf(config.getSwampPoisonChance()), "Chance (0-100%) to get poisoned from swamp water.", "num"}
         });
 
-        // 4. Well-Fed Buffs
-        appendConfigGroup(cmd, evt, "#SecWellFedItems", language, onText, offText, new String[][] {
+        // 4. Water Poisoning Tiers
+        appendConfigGroup(cmd, evt, "#SecPoisonItems", language, onText, offText, topText, bottomText, new String[][] {
+            {"WaterPoisonT1Duration", "Poison I Duration (s)", String.valueOf(config.getWaterPoisonT1Duration()), "Duration in seconds of Water Poisoning Stage I.", "num"},
+            {"WaterPoisonT1Damage", "Poison I Damage", String.valueOf(config.getWaterPoisonT1Damage()), "Damage per tick (every 3s) of Water Poisoning Stage I.", "num"},
+            {"WaterPoisonT2Duration", "Poison II Duration (s)", String.valueOf(config.getWaterPoisonT2Duration()), "Duration in seconds of Water Poisoning Stage II.", "num"},
+            {"WaterPoisonT2Damage", "Poison II Damage", String.valueOf(config.getWaterPoisonT2Damage()), "Damage per tick (every 2s) of Water Poisoning Stage II.", "num"},
+            {"WaterPoisonT3Duration", "Poison III Duration (s)", String.valueOf(config.getWaterPoisonT3Duration()), "Duration in seconds of Water Poisoning Stage III.", "num"},
+            {"WaterPoisonT3Damage", "Poison III Damage", String.valueOf(config.getWaterPoisonT3Damage()), "Damage per tick (every 2s) of Water Poisoning Stage III.", "num"}
+        });
+
+        // 5. Well-Fed Buffs
+        appendConfigGroup(cmd, evt, "#SecWellFedItems", language, onText, offText, topText, bottomText, new String[][] {
             {"WellFedEnabled", "Well-Fed Buffs Enabled", String.valueOf(config.isWellFedEnabled()), "Enable Nourished (HP regen) and Hydrated (Stamina regen) buffs.", "bool"},
             {"WellFedShowIcons", "Show Well-Fed Icons", String.valueOf(config.isWellFedShowIcons()), "Show status icons for Nourished and Hydrated on HUD (false keeps regen hidden).", "bool"},
-            {"WellFedThreshold", "Well-Fed Threshold", String.valueOf(config.getWellFedThreshold()), "Hunger/thirst level required to activate Well-Fed regen buffs.", "num"}
+            {"WellFedThreshold", "Well-Fed Threshold", String.valueOf(config.getWellFedThreshold()), "Hunger/thirst level required to activate Well-Fed regen buffs.", "num"},
+            {"WellFedHealthRegen", "Nourished HP Regen", String.valueOf(config.getWellFedHealthRegen()), "Health restored per second while Nourished buff is active.", "num"},
+            {"WellFedStaminaRegen", "Hydrated Stamina Regen", String.valueOf(config.getWellFedStaminaRegen()), "Stamina restored per second while Hydrated buff is active.", "num"}
         });
 
-        // 5. AFK / Idle Pause
-        appendConfigGroup(cmd, evt, "#SecIdleItems", language, onText, offText, new String[][] {
+        // 6. General, World & AFK
+        appendConfigGroup(cmd, evt, "#SecIdleItems", language, onText, offText, topText, bottomText, new String[][] {
+            {"HudPosition", "HUD Position", String.valueOf(config.getHudPosition() == HudPosition.TOP), "Place hunger & thirst bars above (TOP) or below (BOTTOM) the hotbar.", "hudpos"},
+            {"BiomeModifiersEnabled", "Biome Modifiers Enabled", String.valueOf(biomeCfg.isEnabled()), "Enable biome-based hunger & thirst drain multipliers (deserts, glaciers, rivers).", "bool"},
+            {"PauseWhileSleeping", "Pause While Sleeping", String.valueOf(config.isPauseWhileSleeping()), "Pause hunger and thirst decay while sleeping in a bed.", "bool"},
             {"IdlePauseEnabled", "Idle Pause Enabled", String.valueOf(config.isIdlePauseEnabled()), "Pause hunger/thirst when standing still.", "bool"},
             {"IdlePauseSeconds", "Idle Pause Time (s)", String.valueOf(config.getIdlePauseSeconds()), "Time in seconds to wait before pausing decay.", "num"}
         });
@@ -512,6 +567,8 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             String language,
             String onText,
             String offText,
+            String topText,
+            String bottomText,
             String[][] entries
     ) {
         for (int i = 0; i < entries.length; i++) {
@@ -519,18 +576,18 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             String label = tr(language, "easyhunger.ui.cfg." + key + ".label", entries[i][1]);
             String value = entries[i][2];
             String tooltip = tr(language, "easyhunger.ui.cfg." + key + ".tip", entries[i][3]);
-            boolean isBool = "bool".equals(entries[i][4]);
+            String mode = entries[i][4];
 
             String selector = containerId + "[" + i + "]";
 
-            if (isBool) {
+            if ("bool".equals(mode) || "hudpos".equals(mode)) {
                 boolean current = Boolean.parseBoolean(value);
                 cmd.append(containerId, "Pages/ConfigEntryToggle.ui");
 
                 cmd.set(selector + " #ConfigLabel.Text", label);
                 cmd.set(selector + ".TooltipText", tooltip);
-                cmd.set(selector + " #ToggleOn.Text", onText);
-                cmd.set(selector + " #ToggleOff.Text", offText);
+                cmd.set(selector + " #ToggleOn.Text", "hudpos".equals(mode) ? topText : onText);
+                cmd.set(selector + " #ToggleOff.Text", "hudpos".equals(mode) ? bottomText : offText);
                 cmd.set(selector + " #ToggleOn.Visible", current);
                 cmd.set(selector + " #ToggleOff.Visible", !current);
 
@@ -561,6 +618,26 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         }
     }
 
+    private void handlePreset(String preset, Ref<EntityStore> ref, Store<EntityStore> store) {
+        if (!"reset".equals(preset)) return;
+        var config = EasyHunger.get().getConfig();
+        String lang = playerRef.getLanguage();
+
+        config.resetToDefaults();
+        EasyHunger.get().getBiomeConfig().setEnabled(true);
+        EasyHunger.get().saveBiomeConfig();
+        EasyHunger.get().saveConfig();
+        EasyHungerUtils.syncDynamicEffects();
+        EasyHunger.get().syncWaterPurityRecipes();
+        EasyHungerHud.updateAllHudPositions(config.getHudPosition());
+        EasyWaterHud.updateAllHudPositions(config.getHudPosition());
+        EasyHungerHud.refreshAllBars();
+        EasyWaterHud.refreshAllBars();
+        playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.resetDone", "All settings reset to defaults.")));
+
+        rebuild(ref, store);
+    }
+
     private void handleToggleConfig(ConfigEventData data) {
         if (data.configKey == null || data.index == null) return;
 
@@ -569,8 +646,21 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         String lang = playerRef.getLanguage();
         String displayKey = tr(lang, "easyhunger.ui.cfg." + key + ".label", key);
         boolean newVal;
+        String stateText = null;
 
         switch (key) {
+            case "StarvationLethal":
+                newVal = !config.isStarvationLethal();
+                config.setStarvationLethal(newVal);
+                break;
+            case "ThirstEnabled":
+                newVal = !config.isThirstEnabled();
+                config.setThirstEnabled(newVal);
+                break;
+            case "ThirstLethal":
+                newVal = !config.isThirstLethal();
+                config.setThirstLethal(newVal);
+                break;
             case "DirectDrinkEnabled":
                 newVal = !config.isDirectDrinkEnabled();
                 config.setDirectDrinkEnabled(newVal);
@@ -591,17 +681,38 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
                 newVal = !config.isWellFedShowIcons();
                 config.setWellFedShowIcons(newVal);
                 break;
+            case "PauseWhileSleeping":
+                newVal = !config.isPauseWhileSleeping();
+                config.setPauseWhileSleeping(newVal);
+                break;
             case "IdlePauseEnabled":
                 newVal = !config.isIdlePauseEnabled();
                 config.setIdlePauseEnabled(newVal);
+                break;
+            case "BiomeModifiersEnabled":
+                newVal = !EasyHunger.get().getBiomeConfig().isEnabled();
+                EasyHunger.get().getBiomeConfig().setEnabled(newVal);
+                EasyHunger.get().saveBiomeConfig();
+                break;
+            case "HudPosition":
+                HudPosition nextPos = (config.getHudPosition() == HudPosition.TOP) ? HudPosition.BOTTOM : HudPosition.TOP;
+                config.setHudPosition(nextPos);
+                newVal = (nextPos == HudPosition.TOP);
+                EasyHungerHud.updateAllHudPositions(nextPos);
+                EasyWaterHud.updateAllHudPositions(nextPos);
+                stateText = newVal
+                    ? tr(lang, "easyhunger.ui.hud.top", "TOP")
+                    : tr(lang, "easyhunger.ui.hud.bottom", "BOTTOM");
                 break;
             default:
                 playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.unknownKey", "Unknown config key: {0}", key)));
                 return;
         }
 
-        EasyHunger.get().saveConfig();
-        if ("WaterPurityEnabled".equals(key)) {
+        if (!"BiomeModifiersEnabled".equals(key)) {
+            EasyHunger.get().saveConfig();
+        }
+        if ("WaterPurityEnabled".equals(key) || "ThirstEnabled".equals(key)) {
             EasyHunger.get().syncWaterPurityRecipes();
         }
 
@@ -611,9 +722,11 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         cmd.set(selector + " #ToggleOff.Visible", !newVal);
         sendUpdate(cmd, new UIEventBuilder(), false);
 
-        String stateText = newVal
-            ? tr(lang, "easyhunger.ui.toggle.on", "ON")
-            : tr(lang, "easyhunger.ui.toggle.off", "OFF");
+        if (stateText == null) {
+            stateText = newVal
+                ? tr(lang, "easyhunger.ui.toggle.on", "ON")
+                : tr(lang, "easyhunger.ui.toggle.off", "OFF");
+        }
         playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.configUpdated", "Config updated: {0} = {1}", displayKey, stateText)));
     }
 
@@ -625,11 +738,14 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         }
 
         String itemId = data.newItemId.trim();
+        if (itemId.startsWith("*")) {
+            itemId = itemId.substring(1);
+        }
         float value = 5.0f;
 
         if (data.newValue != null && !data.newValue.trim().isEmpty()) {
             try {
-                value = Float.parseFloat(data.newValue.trim());
+                value = parseMinFloat(data.newValue.trim(), 0.0f);
             } catch (NumberFormatException e) {
                 playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.invalidValue", "Error: Invalid value!")));
                 return;
@@ -658,8 +774,7 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             float newValue;
 
             try {
-                newValue = Float.parseFloat(data.value.trim());
-                newValue = Math.max(0, newValue);
+                newValue = parseMinFloat(data.value.trim(), 0.0f);
             } catch (NumberFormatException e) {
                 playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.invalidItemValue", "Invalid value for {0}", itemId)));
                 return;
@@ -690,70 +805,100 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         try {
             switch (key) {
                 case "MaxHunger":
-                    config.setMaxHunger(Integer.parseInt(valueStr));
+                    config.setMaxHunger(parseMinInt(valueStr, 1));
                     break;
                 case "MaxThirst":
-                    config.setMaxThirst(Integer.parseInt(valueStr));
+                    config.setMaxThirst(parseMinInt(valueStr, 1));
                     break;
                 case "StarvationTickRate":
-                    config.setStarvationTickRate(Float.parseFloat(valueStr));
+                    config.setStarvationTickRate(parseMinFloat(valueStr, 0.1f));
                     break;
                 case "StarvationPerTick":
-                    config.setStarvationPerTick(Float.parseFloat(valueStr));
+                    config.setStarvationPerTick(parseMinFloat(valueStr, 0.0f));
                     break;
                 case "StarvationDamage":
-                    config.setStarvationDamage(Float.parseFloat(valueStr));
+                    config.setStarvationDamage(parseMinFloat(valueStr, 0.0f));
                     break;
                 case "HungryThreshold":
-                    config.setHungryThreshold(Float.parseFloat(valueStr));
+                    config.setHungryThreshold(parseMinFloat(valueStr, 0.0f));
                     break;
                 case "BlockBreakHungerCost":
-                    config.setBlockBreakHungerCost(Float.parseFloat(valueStr));
+                    config.setBlockBreakHungerCost(parseMinFloat(valueStr, 0.0f));
                     break;
                 case "JumpHungerCost":
-                    config.setJumpHungerCost(Float.parseFloat(valueStr));
+                    config.setJumpHungerCost(parseMinFloat(valueStr, 0.0f));
                     break;
                 case "ThirstDecayRate":
-                    config.setThirstDecayRate(Float.parseFloat(valueStr));
+                    config.setThirstDecayRate(parseMinFloat(valueStr, 0.0f));
                     break;
                 case "SprintThirstMultiplier":
-                    config.setSprintThirstMultiplier(Float.parseFloat(valueStr));
+                    config.setSprintThirstMultiplier(parseMinFloat(valueStr, 0.0f));
                     break;
                 case "ThirstDamage":
-                    config.setThirstDamage(Float.parseFloat(valueStr));
+                    config.setThirstDamage(parseMinFloat(valueStr, 0.0f));
                     break;
                 case "ThirstyThreshold":
-                    config.setThirstyThreshold(Float.parseFloat(valueStr));
+                    config.setThirstyThreshold(parseMinFloat(valueStr, 0.0f));
                     break;
                 case "StarvationStaminaModifier":
-                    config.setStarvationStaminaModifier(Float.parseFloat(valueStr));
+                    config.setStarvationStaminaModifier(parseMinFloat(valueStr, 0.0f));
                     break;
-                case "DirectDrinkEnabled":
-                    config.setDirectDrinkEnabled(Boolean.parseBoolean(valueStr));
+                case "RespawnHungerPercent":
+                    config.setRespawnHungerPercent(parseRangeFloat(valueStr, 0.0f, 100.0f));
                     break;
-                case "WaterPurityEnabled":
-                    config.setWaterPurityEnabled(Boolean.parseBoolean(valueStr));
+                case "RespawnThirstPercent":
+                    config.setRespawnThirstPercent(parseRangeFloat(valueStr, 0.0f, 100.0f));
+                    break;
+                case "DirectDrinkRestore":
+                    config.setDirectDrinkRestore(parseMinFloat(valueStr, 0.5f));
                     break;
                 case "SpringWaterMaxY":
                     config.setSpringWaterMaxY(Integer.parseInt(valueStr));
                     break;
-                case "ShowWaterPoisonChance":
-                    config.setShowWaterPoisonChance(Boolean.parseBoolean(valueStr));
+                case "WaterFilterSipLoss":
+                    config.setWaterFilterSipLoss(parseRangeInt(valueStr, 0, 9));
                     break;
-                case "WellFedEnabled":
-                    config.setWellFedEnabled(Boolean.parseBoolean(valueStr));
+                case "SaltWaterPenalty":
+                    config.setSaltWaterPenalty(parseMinFloat(valueStr, 0.0f));
                     break;
-                case "WellFedShowIcons":
-                    config.setWellFedShowIcons(Boolean.parseBoolean(valueStr));
+                case "RiverPoisonChance":
+                    config.setRiverPoisonChance(parseRangeInt(valueStr, 0, 100));
+                    break;
+                case "RawPoisonChance":
+                    config.setRawPoisonChance(parseRangeInt(valueStr, 0, 100));
+                    break;
+                case "SwampPoisonChance":
+                    config.setSwampPoisonChance(parseRangeInt(valueStr, 0, 100));
+                    break;
+                case "WaterPoisonT1Duration":
+                    config.setWaterPoisonT1Duration(parseMinFloat(valueStr, 1.0f));
+                    break;
+                case "WaterPoisonT1Damage":
+                    config.setWaterPoisonT1Damage(parseMinFloat(valueStr, 0.0f));
+                    break;
+                case "WaterPoisonT2Duration":
+                    config.setWaterPoisonT2Duration(parseMinFloat(valueStr, 1.0f));
+                    break;
+                case "WaterPoisonT2Damage":
+                    config.setWaterPoisonT2Damage(parseMinFloat(valueStr, 0.0f));
+                    break;
+                case "WaterPoisonT3Duration":
+                    config.setWaterPoisonT3Duration(parseMinFloat(valueStr, 1.0f));
+                    break;
+                case "WaterPoisonT3Damage":
+                    config.setWaterPoisonT3Damage(parseMinFloat(valueStr, 0.0f));
                     break;
                 case "WellFedThreshold":
-                    config.setWellFedThreshold(Float.parseFloat(valueStr));
+                    config.setWellFedThreshold(parseMinFloat(valueStr, 0.0f));
                     break;
-                case "IdlePauseEnabled":
-                    config.setIdlePauseEnabled(Boolean.parseBoolean(valueStr));
+                case "WellFedHealthRegen":
+                    config.setWellFedHealthRegen(parseMinFloat(valueStr, 0.0f));
+                    break;
+                case "WellFedStaminaRegen":
+                    config.setWellFedStaminaRegen(parseMinFloat(valueStr, 0.0f));
                     break;
                 case "IdlePauseSeconds":
-                    config.setIdlePauseSeconds(Float.parseFloat(valueStr));
+                    config.setIdlePauseSeconds(parseMinFloat(valueStr, 0.0f));
                     break;
                 default:
                     playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.unknownKey", "Unknown config key: {0}", key)));
@@ -761,9 +906,14 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
             }
 
             EasyHunger.get().saveConfig();
-        if ("WaterPurityEnabled".equals(key)) {
-            EasyHunger.get().syncWaterPurityRecipes();
-        }
+            if ("MaxHunger".equals(key)) {
+                EasyHungerHud.refreshAllBars();
+            } else if ("MaxThirst".equals(key)) {
+                EasyWaterHud.refreshAllBars();
+            }
+            if (key.startsWith("WaterPoison") || key.startsWith("WellFed") || "StarvationTickRate".equals(key)) {
+                EasyHungerUtils.syncDynamicEffects();
+            }
             playerRef.sendMessage(Message.empty().insert(tr(lang, "easyhunger.ui.msg.configUpdated", "Config updated: {0} = {1}", displayKey, valueStr)));
 
         } catch (NumberFormatException e) {
@@ -771,7 +921,44 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         }
     }
 
-    private void renderInventory(UICommandBuilder cmd, UIEventBuilder evt, Player player) {
+    private int parseMinInt(String s, int min) {
+        int v = Integer.parseInt(s);
+        if (v < min) {
+            throw new NumberFormatException("Out of range");
+        }
+        return v;
+    }
+
+    private int parseRangeInt(String s, int min, int max) {
+        int v = Integer.parseInt(s);
+        if (v < min || v > max) {
+            throw new NumberFormatException("Out of range");
+        }
+        return v;
+    }
+
+    private float parseMinFloat(String s, float min) {
+        float v = Float.parseFloat(s);
+        if (Float.isNaN(v) || Float.isInfinite(v) || v < min) {
+            throw new NumberFormatException("Out of range");
+        }
+        return v;
+    }
+
+    private float parseRangeFloat(String s, float min, float max) {
+        float v = Float.parseFloat(s);
+        if (Float.isNaN(v) || Float.isInfinite(v) || v < min || v > max) {
+            throw new NumberFormatException("Out of range");
+        }
+        return v;
+    }
+
+    private void renderInventory(UICommandBuilder cmd, UIEventBuilder evt, Store<EntityStore> store, Ref<EntityStore> ref) {
+        InventoryComponent.Storage storageComp = store.getComponent(ref, InventoryComponent.Storage.getComponentType());
+        ItemContainer storage = storageComp != null ? storageComp.getInventory() : null;
+        InventoryComponent.Hotbar hotbarComp = store.getComponent(ref, InventoryComponent.Hotbar.getComponentType());
+        ItemContainer hotbar = hotbarComp != null ? hotbarComp.getInventory() : null;
+
         for (int row = 0; row < 4; row++) {
             String rowId = "#InvRow" + row;
             cmd.clear(rowId);
@@ -779,7 +966,7 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
                 int slot = row * 9 + i;
                 cmd.append(rowId, "Pages/EasyHungerInventorySlot.ui");
                 String sel = rowId + "[" + i + "]";
-                ItemStack stack = player.getInventory().getStorage().getItemStack((short) slot);
+                ItemStack stack = (storage != null && slot < storage.getCapacity()) ? storage.getItemStack((short) slot) : null;
                 if (stack != null && !stack.isEmpty()) {
                     cmd.set(sel + " #ItemIcon.ItemId", stack.getItemId());
                     if (stack.getQuantity() > 1) {
@@ -795,7 +982,7 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
         for (int i = 0; i < 9; i++) {
             cmd.append("#HotbarRow", "Pages/EasyHungerInventorySlot.ui");
             String sel = "#HotbarRow[" + i + "]";
-            ItemStack stack = player.getInventory().getHotbar().getItemStack((short) i);
+            ItemStack stack = (hotbar != null && i < hotbar.getCapacity()) ? hotbar.getItemStack((short) i) : null;
             if (stack != null && !stack.isEmpty()) {
                 cmd.set(sel + " #ItemIcon.ItemId", stack.getItemId());
                 if (stack.getQuantity() > 1) {
@@ -818,9 +1005,9 @@ public class EasyHungerValuesPage extends InteractiveCustomUIPage<EasyHungerValu
     private String formatValue(float value) {
         if (value == (int) value) {
             return String.valueOf((int) value);
-        } else {
-            return String.format("%.1f", value);
         }
+        String s = String.format(Locale.US, "%.2f", value);
+        return s.endsWith("0") ? s.substring(0, s.length() - 1) : s;
     }
 
     private boolean hasCategoryItems(String categoryName, Map<String, Float> allItems) {

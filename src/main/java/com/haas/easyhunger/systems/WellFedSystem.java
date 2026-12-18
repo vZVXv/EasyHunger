@@ -11,14 +11,14 @@ import com.hypixel.hytale.server.core.modules.entity.component.Invulnerable;
 import com.hypixel.hytale.server.core.modules.entity.damage.*;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import com.haas.easyhunger.config.EasyHungerConfig;
 import com.haas.easyhunger.EasyHunger;
+import com.haas.easyhunger.EasyHungerUtils;
 import com.haas.easyhunger.components.HungerComponent;
 import com.haas.easyhunger.components.ThirstComponent;
+import com.haas.easyhunger.config.EasyHungerConfig;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.lang.reflect.Field;
 
 /**
  * System that applies regeneration buffs based on hunger and thirst levels.
@@ -58,7 +58,6 @@ public class WellFedSystem extends EntityTickingSystem<EntityStore> {
     public Query<EntityStore> getQuery() {
         return Query.and(
             HungerComponent.getComponentType(),
-            ThirstComponent.getComponentType(),
             Player.getComponentType(),
             PlayerRef.getComponentType(),
             Query.not(DeathComponent.getComponentType()),
@@ -83,8 +82,8 @@ public class WellFedSystem extends EntityTickingSystem<EntityStore> {
         }
 
         HungerComponent hunger = archetypeChunk.getComponent(index, HungerComponent.getComponentType());
+        if (hunger == null) return;
         ThirstComponent thirst = archetypeChunk.getComponent(index, ThirstComponent.getComponentType());
-        if (hunger == null || thirst == null) return;
 
         hunger.addWellFedElapsedTime(dt);
         if (hunger.getWellFedElapsedTime() < this.tickRate) return;
@@ -96,7 +95,7 @@ public class WellFedSystem extends EntityTickingSystem<EntityStore> {
         float threshold = conf.getWellFedThreshold();
 
         boolean shouldBeNourished = enabled && hunger.getHungerLevel() >= threshold;
-        boolean shouldBeHydrated = enabled && conf.isThirstEnabled() && thirst.getThirstLevel() >= threshold;
+        boolean shouldBeHydrated = enabled && conf.isThirstEnabled() && thirst != null && thirst.getThirstLevel() >= threshold;
 
         Ref<EntityStore> ref = archetypeChunk.getReferenceTo(index);
         EffectControllerComponent effectController = commandBuffer.getComponent(ref, EffectControllerComponent.getComponentType());
@@ -154,28 +153,17 @@ public class WellFedSystem extends EntityTickingSystem<EntityStore> {
         ActiveEntityEffect[] effects = effectController.getAllActiveEntityEffects();
         if (effects != null) {
             for (ActiveEntityEffect effect : effects) {
-                if (isEffect(effect, effectId)) return true;
+                if (EasyHungerUtils.activeEntityEffectIs(effect, effectId)) return true;
             }
         }
         return false;
-    }
-
-    private boolean isEffect(ActiveEntityEffect effect, String effectId) {
-        try {
-            Field f = ActiveEntityEffect.class.getDeclaredField("entityEffectId");
-            f.setAccessible(true);
-            String id = (String) f.get(effect);
-            return effectId.equals(id);
-        } catch (NoSuchFieldException | IllegalAccessException e) {
-            return false;
-        }
     }
 
     private void removeEffect(Ref<EntityStore> ref, ComponentAccessor<EntityStore> accessor, EffectControllerComponent effectController, String effectId) {
         ActiveEntityEffect[] effects = effectController.getAllActiveEntityEffects();
         if (effects != null) {
             for (ActiveEntityEffect effect : effects) {
-                if (isEffect(effect, effectId)) {
+                if (EasyHungerUtils.activeEntityEffectIs(effect, effectId)) {
                     effectController.removeEffect(ref, effect.getEntityEffectIndex(), accessor);
                 }
             }

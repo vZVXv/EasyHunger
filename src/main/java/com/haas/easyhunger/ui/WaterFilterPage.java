@@ -14,7 +14,6 @@ import com.hypixel.hytale.protocol.packets.interface_.CustomUIEventBindingType;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.entities.player.pages.InteractiveCustomUIPage;
-import com.hypixel.hytale.server.core.inventory.Inventory;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.hypixel.hytale.server.core.ui.builder.EventData;
@@ -69,7 +68,7 @@ public class WaterFilterPage extends InteractiveCustomUIPage<WaterFilterPage.Fil
                 lang,
                 "easyhunger.filter.ui.loss",
                 "Loss: -{0} sips",
-                (int) Math.round(WaterFilterUtils.FILTER_SIP_LOSS)
+                (int) Math.round(WaterFilterUtils.getFilterSipLoss())
         ));
         cmd.set("#SubtitleLabel.Text", WaterPurityUtils.tr(
                 lang,
@@ -79,15 +78,15 @@ public class WaterFilterPage extends InteractiveCustomUIPage<WaterFilterPage.Fil
         cmd.set("#CloseButton.Text", WaterPurityUtils.tr(lang, "easyhunger.filter.ui.close", "CLOSE"));
 
         Player player = store.getComponent(ref, Player.getComponentType());
-        if (player != null && player.getInventory() != null) {
-            populateList(cmd, evt, player.getInventory(), lang);
+        if (player != null) {
+            populateList(cmd, evt, store, ref, lang);
         }
 
         evt.addEventBinding(CustomUIEventBindingType.Activating, "#CloseButton", EventData.of("Action", "close"), false);
     }
 
-    private void populateList(UICommandBuilder cmd, UIEventBuilder evt, Inventory inv, String lang) {
-        int filters = WaterFilterUtils.countFilters(inv);
+    private void populateList(UICommandBuilder cmd, UIEventBuilder evt, Store<EntityStore> store, Ref<EntityStore> ref, String lang) {
+        int filters = WaterFilterUtils.countFilters(store, ref);
         cmd.set("#FilterCountLabel.Text", WaterPurityUtils.tr(
                 lang,
                 "easyhunger.filter.ui.filtersCount",
@@ -95,7 +94,7 @@ public class WaterFilterPage extends InteractiveCustomUIPage<WaterFilterPage.Fil
                 filters
         ));
 
-        List<WaterFilterUtils.EligibleTarget> targets = WaterFilterUtils.findEligibleWaterskins(inv);
+        List<WaterFilterUtils.EligibleTarget> targets = WaterFilterUtils.findEligibleWaterskins(store, ref);
         String btnText = WaterPurityUtils.tr(lang, "easyhunger.filter.ui.purifyBtn", "PURIFY");
 
         for (int i = 0; i < targets.size(); i++) {
@@ -149,12 +148,11 @@ public class WaterFilterPage extends InteractiveCustomUIPage<WaterFilterPage.Fil
         }
 
         Player player = store.getComponent(ref, Player.getComponentType());
-        if (player == null || player.getInventory() == null) {
+        if (player == null) {
             close();
             return;
         }
 
-        Inventory inv = player.getInventory();
         String lang = playerRef.getLanguage();
 
         int section;
@@ -166,19 +164,19 @@ public class WaterFilterPage extends InteractiveCustomUIPage<WaterFilterPage.Fil
             return;
         }
 
-        ItemContainer container = WaterFilterUtils.getSection(inv, section);
+        ItemContainer container = WaterFilterUtils.getSection(store, ref, section);
         if (container == null || slot < 0 || slot >= container.getCapacity()) {
-            refreshOrClose(inv, lang);
+            refreshOrClose(store, ref, lang);
             return;
         }
 
         ItemStack stack = container.getItemStack(slot);
         if (stack == null || stack.isEmpty() || !WaterFilterUtils.isFilterableWaterskin(stack.getItemId())) {
-            refreshOrClose(inv, lang);
+            refreshOrClose(store, ref, lang);
             return;
         }
 
-        if (WaterFilterUtils.countFilters(inv) <= 0) {
+        if (WaterFilterUtils.countFilters(store, ref) <= 0) {
             playerRef.sendMessage(Message.raw(WaterPurityUtils.tr(
                     lang,
                     "easyhunger.filter.ui.noFilters",
@@ -188,15 +186,15 @@ public class WaterFilterPage extends InteractiveCustomUIPage<WaterFilterPage.Fil
             return;
         }
 
-        if (!WaterFilterUtils.consumeOneFilter(inv, preferredFilterSection, preferredFilterSlot)) {
-            refreshOrClose(inv, lang);
+        if (!WaterFilterUtils.consumeOneFilter(store, ref, preferredFilterSection, preferredFilterSlot)) {
+            refreshOrClose(store, ref, lang);
             return;
         }
 
         ItemStack clean = WaterFilterUtils.createFilteredWaterskin(stack.getDurability(), stack.getMaxDurability());
         var tx = container.setItemStackForSlot(slot, clean);
         if (tx == null || !tx.succeeded()) {
-            inv.getCombinedHotbarFirst().addItemStack(clean);
+            WaterFilterUtils.addToCombinedHotbarFirst(store, ref, clean);
         }
 
         try {
@@ -214,18 +212,18 @@ public class WaterFilterPage extends InteractiveCustomUIPage<WaterFilterPage.Fil
                 finalSips, maxSips
         )));
 
-        refreshOrClose(inv, lang);
+        refreshOrClose(store, ref, lang);
     }
 
-    private void refreshOrClose(Inventory inv, String lang) {
-        if (WaterFilterUtils.countFilters(inv) <= 0 || WaterFilterUtils.findEligibleWaterskins(inv).isEmpty()) {
+    private void refreshOrClose(Store<EntityStore> store, Ref<EntityStore> ref, String lang) {
+        if (WaterFilterUtils.countFilters(store, ref) <= 0 || WaterFilterUtils.findEligibleWaterskins(store, ref).isEmpty()) {
             close();
             return;
         }
         UICommandBuilder cmd = new UICommandBuilder();
         UIEventBuilder evt = new UIEventBuilder();
         cmd.clear("#TargetList");
-        populateList(cmd, evt, inv, lang);
+        populateList(cmd, evt, store, ref, lang);
         sendUpdate(cmd, evt, false);
     }
 

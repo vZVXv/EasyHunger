@@ -46,6 +46,7 @@ public class FailedDrinkingInteraction extends SimpleInstantInteraction {
             if (playerRef == null) return;
             
             // Clear preview on HUD
+            StartDrinkingInteraction.clearActive(playerRef);
             EasyWaterHud.updatePlayerThirstPreview(playerRef, 0.0f);
             
         } catch (Exception e) {

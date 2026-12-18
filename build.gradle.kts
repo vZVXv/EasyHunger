@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "Haas"
-version = "1.3.0"
+version = "1.3.2"
 
 repositories {
     mavenCentral()
@@ -45,7 +45,7 @@ val generateManifest by tasks.registering {
               "Group": "${project.group}",
               "Name": "${rootProject.name}",
               "Version": "${project.version}",
-              "ServerVersion": "^0.8.2",
+              "ServerVersion": "^0.8.3",
               "Main": "com.haas.easyhunger.EasyHunger",
               "Authors": [ { "Name": "haasapenas" }, { "Name": "ZVX" } ],
               "IncludesAssetPack": true

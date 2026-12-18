@@ -17,6 +17,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Collections;
 import java.util.WeakHashMap;
 
 /**
@@ -60,7 +61,7 @@ public class BoilDurabilitySystem extends EntityTickingSystem<ChunkStore> {
         long tick = 0L;
     }
 
-    private final Map<ProcessingBenchBlock, BenchTracker> trackers = new WeakHashMap<>();
+    private final Map<ProcessingBenchBlock, BenchTracker> trackers = Collections.synchronizedMap(new WeakHashMap<>());
 
     @Nullable
     @Override

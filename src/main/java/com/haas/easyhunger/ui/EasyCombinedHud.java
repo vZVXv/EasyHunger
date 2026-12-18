@@ -11,11 +11,15 @@ import com.haas.easyhunger.config.EasyHungerConfig;
 import com.haas.easyhunger.config.HudPosition;
 import org.checkerframework.checker.nullness.compatqual.NonNullDecl;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
 
 public class EasyCombinedHud extends CustomUIHud {
-    static private final WeakHashMap<PlayerRef, EasyCombinedHud> hudMap = new WeakHashMap<>();
+    static private final Map<PlayerRef, EasyCombinedHud> hudMap = Collections.synchronizedMap(new WeakHashMap<>());
 
     private GameMode gameMode;
     private float hungerLevel;
@@ -126,8 +130,8 @@ public class EasyCombinedHud extends CustomUIHud {
 
     protected void updateHungerLevel(UICommandBuilder uiCommandBuilder, float hungerLevel) {
         this.hungerLevel = hungerLevel;
-        float max = EasyHunger.get().getConfig().getMaxHunger();
-        float barValue = hungerLevel / max;
+        float max = Math.max(1.0f, EasyHunger.get().getConfig().getMaxHunger());
+        float barValue = Math.max(0.0f, Math.min(1.0f, hungerLevel / max));
         uiCommandBuilder.set("#EasyHungerHungerBar.Value", barValue);
         uiCommandBuilder.set("#EasyHungerCreativeHungerBar.Value", barValue);
         uiCommandBuilder.set("#EasyHungerProgressBarEffect.Value", barValue);
@@ -145,9 +149,9 @@ public class EasyCombinedHud extends CustomUIHud {
             return;
         }
 
-        float max = EasyHunger.get().getConfig().getMaxHunger();
+        float max = Math.max(1.0f, EasyHunger.get().getConfig().getMaxHunger());
         float expectedLevel = Math.min(this.hungerLevel + hungerRestoration, max);
-        float previewBarValue = expectedLevel / max;
+        float previewBarValue = Math.max(0.0f, Math.min(1.0f, expectedLevel / max));
 
         uiCommandBuilder.set("#EasyHungerPreviewBar.Value", previewBarValue);
     }
@@ -193,8 +197,8 @@ public class EasyCombinedHud extends CustomUIHud {
 
     protected void updateThirstLevel(UICommandBuilder uiCommandBuilder, float thirstLevel) {
         this.thirstLevel = thirstLevel;
-        float max = EasyHunger.get().getConfig().getMaxThirst();
-        float barValue = thirstLevel / max;
+        float max = Math.max(1.0f, EasyHunger.get().getConfig().getMaxThirst());
+        float barValue = Math.max(0.0f, Math.min(1.0f, thirstLevel / max));
         uiCommandBuilder.set("#EasyWaterThirstBar.Value", barValue);
         uiCommandBuilder.set("#EasyWaterCreativeThirstBar.Value", barValue);
         uiCommandBuilder.set("#EasyWaterProgressBarEffect.Value", barValue);
@@ -212,9 +216,9 @@ public class EasyCombinedHud extends CustomUIHud {
             return;
         }
 
-        float max = EasyHunger.get().getConfig().getMaxThirst();
+        float max = Math.max(1.0f, EasyHunger.get().getConfig().getMaxThirst());
         float expectedLevel = Math.min(this.thirstLevel + thirstRestoration, max);
-        float previewBarValue = expectedLevel / max;
+        float previewBarValue = Math.max(0.0f, Math.min(1.0f, expectedLevel / max));
 
         uiCommandBuilder.set("#EasyWaterPreviewBar.Value", previewBarValue);
     }
@@ -289,5 +293,41 @@ public class EasyCombinedHud extends CustomUIHud {
         UICommandBuilder uiCommandBuilder = new UICommandBuilder();
         hud.updateVisibility(uiCommandBuilder, visible);
         hud.update(false, uiCommandBuilder);
+    }
+
+    private static List<EasyCombinedHud> snapshotHuds() {
+        synchronized (hudMap) {
+            return new ArrayList<>(hudMap.values());
+        }
+    }
+
+    static public void updateAllHudPositions(HudPosition position) {
+        for (EasyCombinedHud hud : snapshotHuds()) {
+            if (hud == null) continue;
+            UICommandBuilder cmd = new UICommandBuilder();
+            hud.updateHungerHudPosition(cmd, position);
+            if (hud.thirstEnabled) {
+                hud.updateWaterHudPosition(cmd, position);
+            }
+            hud.update(false, cmd);
+        }
+    }
+
+    static public void refreshAllHungerBars() {
+        for (EasyCombinedHud hud : snapshotHuds()) {
+            if (hud == null) continue;
+            UICommandBuilder cmd = new UICommandBuilder();
+            hud.updateHungerLevel(cmd, hud.hungerLevel);
+            hud.update(false, cmd);
+        }
+    }
+
+    static public void refreshAllThirstBars() {
+        for (EasyCombinedHud hud : snapshotHuds()) {
+            if (hud == null || !hud.thirstEnabled) continue;
+            UICommandBuilder cmd = new UICommandBuilder();
+            hud.updateThirstLevel(cmd, hud.thirstLevel);
+            hud.update(false, cmd);
+        }
     }
 }

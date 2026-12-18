@@ -20,7 +20,7 @@ Group {
   Label #ItemName {
     Text: "unknown_item";
     Style: (FontSize: 12, TextColor: #d4d4d4, VerticalAlignment: Center);
-    Anchor: (Width: 280, Vertical: 0);
+    Anchor: (Width: 640, Vertical: 0);
   }
 
   // Spacer

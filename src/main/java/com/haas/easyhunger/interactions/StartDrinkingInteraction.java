@@ -16,10 +16,27 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 
 import javax.annotation.Nonnull;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 public class StartDrinkingInteraction extends SimpleInstantInteraction {
 
-    private float thirstRestoreAmount = 10.0f;
+    private static class DrinkSession {
+        final String cleanItemId;
+        final long startedAtMs;
+
+        DrinkSession(String cleanItemId, long startedAtMs) {
+            this.cleanItemId = cleanItemId;
+            this.startedAtMs = startedAtMs;
+        }
+    }
+
+    private static final Map<PlayerRef, DrinkSession> ACTIVE_SESSIONS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final long SESSION_TTL_MS = 6000L;
+
+    private float thirstRestoreAmount = 0.0f;
 
     public static final BuilderCodec<StartDrinkingInteraction> CODEC =
         ((BuilderCodec.Builder<StartDrinkingInteraction>) BuilderCodec.builder(
@@ -36,6 +53,26 @@ public class StartDrinkingInteraction extends SimpleInstantInteraction {
         super();
     }
 
+    public static boolean isHandledByInteraction(PlayerRef playerRef, String cleanItemId) {
+        if (playerRef == null || cleanItemId == null) return false;
+        DrinkSession session = ACTIVE_SESSIONS.get(playerRef);
+        if (session == null) return false;
+        if ((System.currentTimeMillis() - session.startedAtMs) > SESSION_TTL_MS) {
+            ACTIVE_SESSIONS.remove(playerRef);
+            return false;
+        }
+        return session.cleanItemId == null
+                || cleanItemId.equals(session.cleanItemId)
+                || cleanItemId.startsWith(session.cleanItemId)
+                || session.cleanItemId.startsWith(cleanItemId);
+    }
+
+    public static void clearActive(PlayerRef playerRef) {
+        if (playerRef != null) {
+            ACTIVE_SESSIONS.remove(playerRef);
+        }
+    }
+
     @Override
     protected void firstRun(@Nonnull InteractionType type,
                             @Nonnull InteractionContext context,
@@ -48,13 +85,25 @@ public class StartDrinkingInteraction extends SimpleInstantInteraction {
             PlayerRef playerRef = store.getComponent(entityRef, PlayerRef.getComponentType());
             if (playerRef == null) return;
 
-            float restoreAmount = this.thirstRestoreAmount;
             String rawItemId = null;
-
             if (context.getHeldItem() != null) {
                 rawItemId = context.getHeldItem().getItemId();
             } else if (context.getOriginalItemType() != null) {
                 rawItemId = context.getOriginalItemType().getId();
+            }
+
+            String cleanId = null;
+            if (rawItemId != null) {
+                cleanId = rawItemId.startsWith("*") ? rawItemId.substring(1) : rawItemId;
+                if (cleanId.contains(":")) {
+                    cleanId = cleanId.substring(0, cleanId.indexOf(":"));
+                }
+            }
+
+            ACTIVE_SESSIONS.put(playerRef, new DrinkSession(cleanId, System.currentTimeMillis()));
+
+            if (!EasyHunger.get().getConfig().isThirstEnabled()) {
+                return;
             }
 
             if (EasyHunger.get().getConfig().isWaterPurityEnabled()
@@ -63,18 +112,19 @@ public class StartDrinkingInteraction extends SimpleInstantInteraction {
                 return;
             }
 
-            if (rawItemId != null) {
-                String cleanId = rawItemId.startsWith("*") ? rawItemId.substring(1) : rawItemId;
-                if (cleanId.contains(":")) {
-                    cleanId = cleanId.substring(0, cleanId.indexOf(":"));
-                }
+            float restoreAmount = this.thirstRestoreAmount;
+            if (cleanId != null) {
                 Float configValue = EasyHunger.get().getDrinksConfig().getDrinkValue(cleanId);
-                if (configValue > 0) {
+                if (configValue > 0.0f) {
                     restoreAmount = configValue;
+                } else if (EasyHunger.get().getDrinksConfig().getDrinkValues().containsKey(cleanId)) {
+                    restoreAmount = 0.0f;
                 }
             }
 
-            EasyWaterHud.updatePlayerThirstPreview(playerRef, restoreAmount);
+            if (restoreAmount > 0.0f) {
+                EasyWaterHud.updatePlayerThirstPreview(playerRef, restoreAmount);
+            }
         } catch (Exception e) {
             EasyHunger.logInfo("START DRINKING ERROR: " + e.toString());
         }

@@ -1,6 +1,7 @@
 package com.haas.easyhunger.utils;
 
 import com.haas.easyhunger.EasyHunger;
+import com.haas.easyhunger.config.EasyHungerConfig;
 import com.hypixel.hytale.assetstore.AssetStore;
 import com.hypixel.hytale.assetstore.AssetUpdateQuery;
 import com.hypixel.hytale.assetstore.event.LoadedAssetsEvent;
@@ -23,14 +24,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
- * Dynamically hides and restores all water-filter and boiling/distillation recipes
- * whenever WaterPurityEnabled is toggled or loaded on startup.
+ * Dynamically hides and restores thirst container recipes (waterskin, bowl, well)
+ * and water-filter / boiling recipes whenever ThirstEnabled or WaterPurityEnabled changes.
  */
 public final class WaterPurityRecipeManager {
 
     private static final String PACK_KEY = "Haas:EasyHunger";
 
-    private static final Map<String, CraftingRecipe> CACHED = new ConcurrentHashMap<>();
+    private static final Map<String, CraftingRecipe> CACHED_PURITY = new ConcurrentHashMap<>();
+    private static final Map<String, CraftingRecipe> CACHED_THIRST = new ConcurrentHashMap<>();
     private static final AtomicBoolean STARTED = new AtomicBoolean(false);
     private static final AtomicBoolean SYNCING = new AtomicBoolean(false);
     private static final ScheduledExecutorService DEFERRED = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -41,6 +43,11 @@ public final class WaterPurityRecipeManager {
 
     private WaterPurityRecipeManager() {}
 
+    private static boolean shouldHideAnyRecipes() {
+        EasyHungerConfig cfg = EasyHunger.get().getConfig();
+        return !cfg.isThirstEnabled() || !cfg.isWaterPurityEnabled();
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void register(EasyHunger plugin) {
         plugin.getEventRegistry().register(
@@ -48,17 +55,22 @@ public final class WaterPurityRecipeManager {
                 CraftingRecipe.class,
                 (Consumer<LoadedAssetsEvent>) event -> {
                     if (event == null || event.getLoadedAssets() == null) return;
-                    boolean foundPurity = false;
+                    boolean found = false;
                     for (Object val : event.getLoadedAssets().values()) {
-                        if (val instanceof CraftingRecipe recipe && isPurityRecipe(recipe)) {
-                            cacheRecipe(recipe);
-                            foundPurity = true;
+                        if (val instanceof CraftingRecipe recipe) {
+                            if (isPurityRecipe(recipe)) {
+                                cacheInto(CACHED_PURITY, recipe);
+                                found = true;
+                            } else if (isThirstContainerRecipe(recipe)) {
+                                cacheInto(CACHED_THIRST, recipe);
+                                found = true;
+                            }
                         }
                     }
                     Universe u = Universe.get();
-                    if (foundPurity && STARTED.get() && !SYNCING.get()
+                    if (found && STARTED.get() && !SYNCING.get()
                             && u != null && u.getPlayerCount() > 0
-                            && !EasyHunger.get().getConfig().isWaterPurityEnabled()) {
+                            && shouldHideAnyRecipes()) {
                         DEFERRED.schedule(WaterPurityRecipeManager::syncWithConfig, 150, TimeUnit.MILLISECONDS);
                     }
                 }
@@ -68,11 +80,14 @@ public final class WaterPurityRecipeManager {
     public static void onServerStart() {
         STARTED.set(true);
         scanLoadedRecipesIntoCache();
+        if (shouldHideAnyRecipes()) {
+            syncWithConfig();
+        }
     }
 
     public static void onPlayerReady() {
         if (!STARTED.get()) return;
-        if (!EasyHunger.get().getConfig().isWaterPurityEnabled()) {
+        if (shouldHideAnyRecipes()) {
             DEFERRED.schedule(WaterPurityRecipeManager::syncWithConfig, 600, TimeUnit.MILLISECONDS);
         }
     }
@@ -111,6 +126,22 @@ public final class WaterPurityRecipeManager {
         return false;
     }
 
+    public static boolean isThirstContainerRecipe(@Nullable CraftingRecipe recipe) {
+        if (recipe == null) return false;
+        String id = recipe.getId();
+        if (id != null && id.startsWith("Well_EasyHunger_")) {
+            return true;
+        }
+        MaterialQuantity primary = recipe.getPrimaryOutput();
+        if (primary != null) {
+            String outNorm = WaterFilterUtils.normalizeId(primary.getItemId());
+            if ("EasyHunger_Odre_Empty".equals(outNorm) || "EasyHunger_WaterBowl_Empty".equals(outNorm)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void syncWithConfigAsync() {
         DEFERRED.schedule(WaterPurityRecipeManager::syncWithConfig, 50, TimeUnit.MILLISECONDS);
     }
@@ -119,7 +150,7 @@ public final class WaterPurityRecipeManager {
         SYNCING.set(true);
         try {
             scanLoadedRecipesIntoCache();
-            if (CACHED.isEmpty()) {
+            if (CACHED_PURITY.isEmpty() && CACHED_THIRST.isEmpty()) {
                 return;
             }
 
@@ -129,38 +160,51 @@ public final class WaterPurityRecipeManager {
                 return;
             }
 
-            boolean enabled = EasyHunger.get().getConfig().isWaterPurityEnabled();
+            EasyHungerConfig cfg = EasyHunger.get().getConfig();
+            boolean hideThirst = !cfg.isThirstEnabled();
+            boolean hidePurity = !cfg.isThirstEnabled() || !cfg.isWaterPurityEnabled();
             Map<String, CraftingRecipe> currentMap = store.getAssetMap().getAssetMap();
 
-            if (!enabled) {
-                Set<String> idsToRemove = new LinkedHashSet<>();
-                for (String id : CACHED.keySet()) {
-                    if (currentMap.containsKey(id)) {
-                        idsToRemove.add(id);
-                    }
-                }
-                if (!idsToRemove.isEmpty()) {
-                    store.removeAssets(PACK_KEY, true, idsToRemove, AssetUpdateQuery.DEFAULT_NO_REBUILD);
-                    EasyHunger.logInfo("WaterPurity disabled: hid " + idsToRemove.size()
-                            + " filter/purification recipes (noRebuild=true).");
-                }
-            } else {
-                List<CraftingRecipe> toRestore = new ArrayList<>();
-                for (Map.Entry<String, CraftingRecipe> e : CACHED.entrySet()) {
-                    if (!currentMap.containsKey(e.getKey())) {
-                        toRestore.add(e.getValue());
-                    }
-                }
-                if (!toRestore.isEmpty()) {
-                    store.loadAssets(PACK_KEY, toRestore, AssetUpdateQuery.DEFAULT_NO_REBUILD);
-                    EasyHunger.logInfo("WaterPurity enabled: restored " + toRestore.size()
-                            + " filter/purification recipes in 1 batch (noRebuild=true).");
-                }
+            Set<String> idsToRemove = new LinkedHashSet<>();
+            List<CraftingRecipe> toRestore = new ArrayList<>();
+
+            collectDiff(CACHED_THIRST, hideThirst, currentMap, idsToRemove, toRestore);
+            collectDiff(CACHED_PURITY, hidePurity, currentMap, idsToRemove, toRestore);
+
+            if (!idsToRemove.isEmpty()) {
+                store.removeAssets(PACK_KEY, true, idsToRemove, AssetUpdateQuery.DEFAULT_NO_REBUILD);
+                EasyHunger.logInfo("EasyHunger recipes sync: hid " + idsToRemove.size() + " recipes.");
+            }
+            if (!toRestore.isEmpty()) {
+                store.loadAssets(PACK_KEY, toRestore, AssetUpdateQuery.DEFAULT_NO_REBUILD);
+                EasyHunger.logInfo("EasyHunger recipes sync: restored " + toRestore.size() + " recipes.");
             }
         } catch (Throwable t) {
             EasyHunger.logInfo("WaterPurityRecipeManager sync error: " + t.toString());
         } finally {
             SYNCING.set(false);
+        }
+    }
+
+    private static void collectDiff(
+            Map<String, CraftingRecipe> cache,
+            boolean hide,
+            Map<String, CraftingRecipe> currentMap,
+            Set<String> idsToRemove,
+            List<CraftingRecipe> toRestore
+    ) {
+        if (hide) {
+            for (String id : cache.keySet()) {
+                if (currentMap.containsKey(id)) {
+                    idsToRemove.add(id);
+                }
+            }
+        } else {
+            for (Map.Entry<String, CraftingRecipe> e : cache.entrySet()) {
+                if (!currentMap.containsKey(e.getKey())) {
+                    toRestore.add(e.getValue());
+                }
+            }
         }
     }
 
@@ -170,14 +214,16 @@ public final class WaterPurityRecipeManager {
         if (store == null || store.getAssetMap() == null) return;
         for (CraftingRecipe recipe : store.getAssetMap().getAssetMap().values()) {
             if (isPurityRecipe(recipe)) {
-                cacheRecipe(recipe);
+                cacheInto(CACHED_PURITY, recipe);
+            } else if (isThirstContainerRecipe(recipe)) {
+                cacheInto(CACHED_THIRST, recipe);
             }
         }
     }
 
-    private static void cacheRecipe(CraftingRecipe recipe) {
+    private static void cacheInto(Map<String, CraftingRecipe> target, CraftingRecipe recipe) {
         String id = recipe.getId();
         if (id == null || id.isEmpty()) return;
-        CACHED.putIfAbsent(id, recipe);
+        target.putIfAbsent(id, recipe);
     }
 }

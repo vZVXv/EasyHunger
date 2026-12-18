@@ -1,19 +1,19 @@
 $C = "../Common.ui";
 
-// Boolean config entry row template
+// Boolean config entry row template (3-column layout, compact wall-to-wall)
 Group {
-  Anchor: (Height: 32, Bottom: 3);
+  Anchor: (Height: 37, Bottom: 3);
   LayoutMode: Left;
   Background: (Color: #0e1420(0.78));
   OutlineColor: #2a394d;
   OutlineSize: 1;
-  Padding: (Horizontal: 10, Vertical: 3);
+  Padding: (Horizontal: 8, Vertical: 3);
   TooltipText: "";
 
   Label #ConfigLabel {
     Text: "Setting Name";
-    Style: (FontSize: 12, TextColor: #d1dce8, VerticalAlignment: Center);
-    Anchor: (Width: 430);
+    Style: (FontSize: 13, TextColor: #d1dce8, VerticalAlignment: Center);
+    Anchor: (Width: 288);
   }
 
   Label { FlexWeight: 1; }
@@ -21,26 +21,26 @@ Group {
   TextButton #ToggleOn {
     Text: "ON";
     Visible: false;
-    Anchor: (Width: 120, Height: 24, Vertical: 0);
+    Anchor: (Width: 80, Height: 26, Vertical: 0);
     Background: (Color: #1c3d29);
     OutlineColor: #34d399;
     OutlineSize: 1;
     Style: TextButtonStyle(
-      Default: (LabelStyle: (FontSize: 11, TextColor: #86efac, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center)),
-      Hovered: (Background: (Color: #245236), LabelStyle: (FontSize: 11, TextColor: #bbf7d0, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center))
+      Default: (LabelStyle: (FontSize: 12, TextColor: #86efac, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center)),
+      Hovered: (Background: (Color: #245236), LabelStyle: (FontSize: 12, TextColor: #bbf7d0, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center))
     );
   }
 
   TextButton #ToggleOff {
     Text: "OFF";
     Visible: false;
-    Anchor: (Width: 120, Height: 24, Vertical: 0);
+    Anchor: (Width: 80, Height: 26, Vertical: 0);
     Background: (Color: #3d1c24);
     OutlineColor: #f87171;
     OutlineSize: 1;
     Style: TextButtonStyle(
-      Default: (LabelStyle: (FontSize: 11, TextColor: #fca5a5, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center)),
-      Hovered: (Background: (Color: #52242f), LabelStyle: (FontSize: 11, TextColor: #fecaca, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center))
+      Default: (LabelStyle: (FontSize: 12, TextColor: #fca5a5, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center)),
+      Hovered: (Background: (Color: #52242f), LabelStyle: (FontSize: 12, TextColor: #fecaca, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center))
     );
   }
 }

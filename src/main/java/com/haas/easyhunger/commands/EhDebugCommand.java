@@ -1,6 +1,7 @@
 package com.haas.easyhunger.commands;
 
 import com.haas.easyhunger.EasyHunger;
+import com.haas.easyhunger.EasyHungerUtils;
 import com.haas.easyhunger.compat.hud.HudManager;
 import com.haas.easyhunger.components.HungerComponent;
 import com.haas.easyhunger.components.ThirstComponent;
@@ -25,6 +26,7 @@ import com.hypixel.hytale.server.core.entity.effect.ActiveEntityEffect;
 import com.hypixel.hytale.server.core.entity.effect.EffectControllerComponent;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.movement.MovementStatesComponent;
+import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.modules.entity.component.Invulnerable;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
@@ -38,7 +40,6 @@ import com.hypixel.hytale.server.core.universe.world.worldgen.IWorldGen;
 import org.joml.Vector3d;
 
 import javax.annotation.Nonnull;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -75,7 +76,7 @@ public class EhDebugCommand extends AbstractPlayerCommand {
         // 1. Environment & HUD
         String hudMode = detectHudMode();
         String worldName = safeWorldName(world);
-        send(context, "=== [EasyHunger Debug v1.3.0] ===");
+        send(context, "=== [EasyHunger Debug v1.3.2] ===");
         send(context, "Env: HUD=" + hudMode
                 + " | Mode=" + player.getGameMode()
                 + " | Lang=" + playerRef.getLanguage()
@@ -226,7 +227,7 @@ public class EhDebugCommand extends AbstractPlayerCommand {
                 + " | ShowPct=" + (cfg.isShowWaterPoisonChance() ? "ON" : "OFF")
                 + " | SpringMaxY=" + cfg.getSpringWaterMaxY()
                 + " | Look=" + wLook + " | Input=" + com.haas.easyhunger.systems.DirectDrinkSystem.getLastInputDebug(playerRef));
-        send(context, "Hand: " + formatHeldItem(player));
+        send(context, "Hand: " + formatHeldItem(store, ref));
     }
 
     private void send(CommandContext context, String line) {
@@ -299,19 +300,11 @@ public class EhDebugCommand extends AbstractPlayerCommand {
     }
 
     private String getEffectId(ActiveEntityEffect effect) {
-        try {
-            Field f = ActiveEntityEffect.class.getDeclaredField("entityEffectId");
-            f.setAccessible(true);
-            Object val = f.get(effect);
-            if (val != null) return val.toString();
-        } catch (Exception ignored) {
-        }
-        return "idx:" + effect.getEntityEffectIndex();
+        return EasyHungerUtils.getActiveEffectId(effect);
     }
 
-    private String formatHeldItem(Player player) {
-        if (player.getInventory() == null) return "no inventory";
-        ItemStack stack = player.getInventory().getItemInHand();
+    private String formatHeldItem(Store<EntityStore> store, Ref<EntityStore> ref) {
+        ItemStack stack = InventoryComponent.getItemInHand(store, ref);
         if (stack == null || stack.isEmpty()) return "empty";
 
         String rawId = stack.getItemId();

@@ -3,40 +3,37 @@ package com.haas.easyhunger.systems;
 import com.haas.easyhunger.EasyHunger;
 import com.haas.easyhunger.EasyHungerUtils;
 import com.haas.easyhunger.components.HungerComponent;
+import com.haas.easyhunger.utils.HungerProtectionUtils;
 import com.hypixel.hytale.component.ArchetypeChunk;
 import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
+import com.hypixel.hytale.protocol.GameMode;
 import com.hypixel.hytale.protocol.MovementStates;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.movement.MovementStatesComponent;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import com.haas.easyhunger.utils.HungerProtectionUtils;
 import org.checkerframework.checker.nullness.compatqual.NonNullDecl;
 
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 
-/**
- * System that decreases hunger when a player jumps.
- * Uses a cooldown to prevent draining hunger every tick while int the air.
- */
 public class EasyHungerJumpSystem extends EntityTickingSystem<EntityStore> {
 
-    // Track when players last jumped (to prevent draining every tick while in air)
-    private final java.util.Map<UUID, Long> lastJumpTime = new ConcurrentHashMap<>();
-    
-    // Minimum time between jump hunger costs (in milliseconds)
-    private static final long JUMP_COOLDOWN_MS = 500; // 0.5 seconds
-
-    public EasyHungerJumpSystem() {
-    }
+    private final Map<PlayerRef, Long> lastJumpTime = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final long JUMP_COOLDOWN_MS = 500L;
 
     @Override
     public Query<EntityStore> getQuery() {
-        return Query.and(Player.getComponentType(), MovementStatesComponent.getComponentType());
+        return Query.and(
+            Player.getComponentType(),
+            PlayerRef.getComponentType(),
+            HungerComponent.getComponentType(),
+            MovementStatesComponent.getComponentType()
+        );
     }
 
     @Override
@@ -51,43 +48,26 @@ public class EasyHungerJumpSystem extends EntityTickingSystem<EntityStore> {
         if (movementComp == null) return;
 
         MovementStates states = movementComp.getMovementStates();
-        if (states == null) return;
+        if (states == null || !states.jumping || states.swimming || states.flying) return;
 
-        // Check if jumping (but not swimming or flying)
-        if (states.jumping && !states.swimming && !states.flying) {
-            PlayerRef playerRef = chunk.getComponent(index, PlayerRef.getComponentType());
-            if (playerRef == null) return;
-            
-            // Skip hunger drain in Creative mode
-            Player player = chunk.getComponent(index, Player.getComponentType());
-            if (player != null && player.getGameMode() == com.hypixel.hytale.protocol.GameMode.Creative) return;
-            
-            // Skip hunger drain in safe zones
-            if (HungerProtectionUtils.isSafe(playerRef)) return;
-            
-            UUID uuid = playerRef.getUuid();
-            if (uuid == null) return;
+        Player player = chunk.getComponent(index, Player.getComponentType());
+        if (player != null && player.getGameMode() == GameMode.Creative) return;
 
-            long currentTime = System.currentTimeMillis();
-            Long lastJump = lastJumpTime.get(uuid);
+        PlayerRef playerRef = chunk.getComponent(index, PlayerRef.getComponentType());
+        if (playerRef == null || HungerProtectionUtils.isSafe(playerRef)) return;
 
-            // Only drain hunger if enough time has passed since last jump
-            if (lastJump == null || (currentTime - lastJump) >= JUMP_COOLDOWN_MS) {
-                float jumpCost = EasyHunger.get().getConfig().getJumpHungerCost();
-                if (jumpCost <= 0) return;
+        long now = System.currentTimeMillis();
+        Long lastJump = lastJumpTime.get(playerRef);
+        if (lastJump != null && (now - lastJump) < JUMP_COOLDOWN_MS) return;
 
-                HungerComponent hunger = chunk.getComponent(index, HungerComponent.getComponentType());
-                if (hunger != null) {
-                   float currentHunger = hunger.getHungerLevel();
-                   float newHunger = Math.max(0, currentHunger - jumpCost);
-                   hunger.setHungerLevel(newHunger);
-                   
-                   // Update HUD
-                   EasyHungerUtils.setPlayerHungerLevel(chunk.getReferenceTo(index), commandBuffer, newHunger);
-                   
-                   lastJumpTime.put(uuid, currentTime);
-                }
-            }
-        }
+        float jumpCost = EasyHunger.get().getConfig().getJumpHungerCost();
+        if (jumpCost <= 0.0f) return;
+
+        HungerComponent hunger = chunk.getComponent(index, HungerComponent.getComponentType());
+        if (hunger == null) return;
+
+        float newHunger = Math.max(0.0f, hunger.getHungerLevel() - jumpCost);
+        EasyHungerUtils.setPlayerHungerLevel(chunk.getReferenceTo(index), commandBuffer, newHunger);
+        lastJumpTime.put(playerRef, now);
     }
 }

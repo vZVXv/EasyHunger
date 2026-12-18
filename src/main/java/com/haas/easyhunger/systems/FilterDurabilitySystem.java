@@ -4,6 +4,8 @@ import com.haas.easyhunger.EasyHunger;
 import com.haas.easyhunger.utils.WaterFilterUtils;
 import com.hypixel.hytale.component.ArchetypeChunk;
 import com.hypixel.hytale.component.CommandBuffer;
+import com.hypixel.hytale.component.ComponentAccessor;
+import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.EntityEventSystem;
@@ -11,7 +13,6 @@ import com.hypixel.hytale.protocol.SoundCategory;
 import com.hypixel.hytale.server.core.asset.type.item.config.CraftingRecipe;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.event.events.ecs.CraftRecipeEvent;
-import com.hypixel.hytale.server.core.inventory.Inventory;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.inventory.MaterialQuantity;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
@@ -101,11 +102,13 @@ public final class FilterDurabilitySystem {
             FilterRecipeInfo info = matchFilterRecipe(event.getCraftedRecipe());
             if (info == null) return;
 
-            Player player = chunk.getComponent(index, Player.getComponentType());
             PlayerRef playerRef = chunk.getComponent(index, PlayerRef.getComponentType());
-            if (player == null || playerRef == null || player.getInventory() == null) return;
+            if (playerRef == null) return;
 
-            List<ContainerSnap> snaps = snapshotMatching(player.getInventory(), info.dirtyNormId);
+            Ref<EntityStore> ref = chunk.getReferenceTo(index);
+            long now = System.currentTimeMillis();
+            PENDING.entrySet().removeIf(e -> (now - e.getValue().createdAtMs) > 30_000L);
+            List<ContainerSnap> snaps = snapshotMatching(store, ref, info.dirtyNormId);
             if (!snaps.isEmpty()) {
                 PENDING.put(playerRef.getUuid(), new PendingFilter(info, snaps));
             }
@@ -135,9 +138,8 @@ public final class FilterDurabilitySystem {
             FilterRecipeInfo info = matchFilterRecipe(event.getCraftedRecipe());
             if (info == null) return;
 
-            Player player = chunk.getComponent(index, Player.getComponentType());
             PlayerRef playerRef = chunk.getComponent(index, PlayerRef.getComponentType());
-            if (player == null || playerRef == null || player.getInventory() == null) return;
+            if (playerRef == null) return;
 
             UUID uuid = playerRef.getUuid();
             PendingFilter pending = PENDING.get(uuid);
@@ -149,24 +151,21 @@ public final class FilterDurabilitySystem {
                 return;
             }
 
-            Inventory inv = player.getInventory();
-            List<ContainerSnap> afterSnaps = snapshotMatching(inv, info.dirtyNormId);
+            Ref<EntityStore> ref = chunk.getReferenceTo(index);
+            List<ContainerSnap> afterSnaps = snapshotMatching(store, ref, info.dirtyNormId);
             List<ContainerSnap> consumed = diffConsumed(pending.beforeSnaps, afterSnaps);
 
             if (consumed.isEmpty()) {
-                // Safe fallback: let default CraftingManager output run
                 PENDING.remove(uuid);
                 return;
             }
 
-            // Update remaining snapshot in case a multi-item queue completes step-by-step
             if (afterSnaps.isEmpty()) {
                 PENDING.remove(uuid);
             } else {
                 pending.beforeSnaps = afterSnaps;
             }
 
-            // Cancel default full-durability output and grant exact-durability purified containers
             event.setCancelled(true);
 
             for (ContainerSnap c : consumed) {
@@ -176,7 +175,7 @@ public final class FilterDurabilitySystem {
                 clean = clean.withMaxDurability(maxDur).withDurability(preserved);
 
                 boolean placed = false;
-                ItemContainer origSection = getSection(inv, c.section);
+                ItemContainer origSection = WaterFilterUtils.getSection(store, ref, c.section);
                 if (origSection != null && c.slot >= 0 && c.slot < origSection.getCapacity()) {
                     ItemStack cur = origSection.getItemStack(c.slot);
                     if (cur == null || cur.isEmpty()) {
@@ -185,7 +184,7 @@ public final class FilterDurabilitySystem {
                     }
                 }
                 if (!placed) {
-                    inv.getCombinedHotbarFirst().addItemStack(clean);
+                    WaterFilterUtils.addToCombinedHotbarFirst(store, ref, clean);
                 }
             }
 
@@ -242,10 +241,12 @@ public final class FilterDurabilitySystem {
         return new FilterRecipeInfo(dirtyNorm, baseEmptyId, defaultMaxDur);
     }
 
-    private static List<ContainerSnap> snapshotMatching(Inventory inv, String targetNormId) {
+    private static List<ContainerSnap> snapshotMatching(ComponentAccessor<EntityStore> accessor,
+                                                        Ref<EntityStore> ref,
+                                                        String targetNormId) {
         List<ContainerSnap> list = new ArrayList<>();
         for (int sec = 0; sec < 4; sec++) {
-            ItemContainer c = getSection(inv, sec);
+            ItemContainer c = WaterFilterUtils.getSection(accessor, ref, sec);
             if (c == null) continue;
             short cap = c.getCapacity();
             for (short s = 0; s < cap; s++) {
@@ -263,7 +264,6 @@ public final class FilterDurabilitySystem {
         List<ContainerSnap> remainingAfter = new ArrayList<>(after);
         List<ContainerSnap> unmatchedBefore = new ArrayList<>();
 
-        // Pass 1: exact slot + durability match
         for (ContainerSnap b : before) {
             int matchIdx = -1;
             for (int i = 0; i < remainingAfter.size(); i++) {
@@ -280,7 +280,6 @@ public final class FilterDurabilitySystem {
             }
         }
 
-        // Pass 2: moved slot with same durability
         List<ContainerSnap> consumed = new ArrayList<>();
         for (ContainerSnap b : unmatchedBefore) {
             int matchIdx = -1;
@@ -298,17 +297,6 @@ public final class FilterDurabilitySystem {
         }
 
         return consumed;
-    }
-
-    @Nullable
-    private static ItemContainer getSection(Inventory inv, int section) {
-        switch (section) {
-            case 0: return inv.getHotbar();
-            case 1: return inv.getStorage();
-            case 2: return inv.getBackpack();
-            case 3: return inv.getUtility();
-            default: return null;
-        }
     }
 
     private static String normalizeId(@Nullable String id) {

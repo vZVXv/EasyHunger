@@ -11,13 +11,14 @@ import com.hypixel.hytale.server.core.command.system.basecommands.CommandBase;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import com.haas.easyhunger.EasyHunger;
 import com.haas.easyhunger.components.HungerComponent;
 import com.haas.easyhunger.ui.EasyHungerHud;
 import org.checkerframework.checker.nullness.compatqual.NonNullDecl;
 
 public class SetHungerCommand extends AbstractPlayerCommand {
     public static final String requiredPermission = "easyhunger.hunger.set.self";
-    private final RequiredArg<Float> hungerLevel = this.withRequiredArg("hungerLevel", "A value between 0 and 100", ArgTypes.FLOAT);
+    private final RequiredArg<Float> hungerLevel = this.withRequiredArg("hungerLevel", "A value between 0 and MaxHunger", ArgTypes.FLOAT);
 
     public SetHungerCommand() {
         super("hset", "Set own hunger level", false);
@@ -25,7 +26,7 @@ public class SetHungerCommand extends AbstractPlayerCommand {
         this.addUsageVariant(new SetHungerOtherCommand());
     }
 
-    private static void setHungerLevel (
+    private static void setHungerLevel(
         @NonNullDecl CommandContext context,
         @NonNullDecl Store<EntityStore> store,
         @NonNullDecl Ref<EntityStore> ref,
@@ -38,13 +39,15 @@ public class SetHungerCommand extends AbstractPlayerCommand {
             return;
         }
 
-        if (newHungerLevel < 0 || newHungerLevel > 100) {
-            context.sendMessage(Message.raw("Hunger level must be between 0 and 100."));
+        int maxHunger = EasyHunger.get().getConfig().getMaxHunger();
+        if (Float.isNaN(newHungerLevel) || newHungerLevel < 0 || newHungerLevel > maxHunger) {
+            context.sendMessage(Message.raw("Hunger level must be between 0 and " + maxHunger + "."));
             return;
         }
         hungerComponent.setHungerLevel(newHungerLevel);
-        context.sendMessage(Message.raw("Hunger level has been set to " + newHungerLevel + " for player " + targetPlayerRef.getUsername() + "."));
-        EasyHungerHud.updatePlayerHungerLevel(targetPlayerRef, newHungerLevel);
+        float applied = hungerComponent.getHungerLevel();
+        context.sendMessage(Message.raw("Hunger level has been set to " + applied + " for player " + targetPlayerRef.getUsername() + "."));
+        EasyHungerHud.updatePlayerHungerLevel(targetPlayerRef, applied);
     }
 
     @Override
@@ -62,7 +65,7 @@ public class SetHungerCommand extends AbstractPlayerCommand {
     private static class SetHungerOtherCommand extends CommandBase {
         public static final String requiredPermission = "easyhunger.hunger.set.other";
         private final RequiredArg<PlayerRef> playerArg = this.withRequiredArg("player", "The target player", ArgTypes.PLAYER_REF);
-        private final RequiredArg<Float> hungerLevel = this.withRequiredArg("hungerLevel", "A value between 0 and 100", ArgTypes.FLOAT);
+        private final RequiredArg<Float> hungerLevel = this.withRequiredArg("hungerLevel", "A value between 0 and MaxHunger", ArgTypes.FLOAT);
 
         public SetHungerOtherCommand() {
             super("Set another player's hunger level");
@@ -84,6 +87,3 @@ public class SetHungerCommand extends AbstractPlayerCommand {
         }
     }
 }
-
-
-

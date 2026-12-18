@@ -7,12 +7,12 @@
   "DamageCalculatorCooldown": 3,
   "DamageCalculator": {
     "BaseDamage": {
-      "Poison": 1
+      "Poison": 2
     }
   },
   "OverlapBehavior": "Overwrite",
   "Debuff": true,
   "StatusEffectIcon": "UI/StatusEffects/Poison.png",
-  "Duration": 15,
+  "Duration": 30,
   "DeathMessageKey": "server.general.deathCause.poison"
 }

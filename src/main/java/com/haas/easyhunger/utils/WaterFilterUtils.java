@@ -1,8 +1,14 @@
 package com.haas.easyhunger.utils;
 
-import com.hypixel.hytale.server.core.inventory.Inventory;
+import com.haas.easyhunger.EasyHunger;
+
+import com.hypixel.hytale.component.ComponentAccessor;
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.inventory.container.CombinedItemContainer;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -55,9 +61,17 @@ public final class WaterFilterUtils {
                 || norm.equals("EasyHunger_Odre_Empty_State_Filled_Murky");
     }
 
+    public static double getFilterSipLoss() {
+        EasyHunger plugin = EasyHunger.get();
+        if (plugin != null && plugin.getConfig() != null && plugin.getConfig().getWaterFilterSipLoss() != null) {
+            return Math.max(0.0, plugin.getConfig().getWaterFilterSipLoss());
+        }
+        return FILTER_SIP_LOSS;
+    }
+
     public static double computeFilteredDurability(double currentDurability, double maxDurability) {
         double max = maxDurability > 0 ? maxDurability : ODRE_DEFAULT_MAX_DUR;
-        return Math.max(1.0, Math.min(max, currentDurability - FILTER_SIP_LOSS));
+        return Math.max(1.0, Math.min(max, currentDurability - getFilterSipLoss()));
     }
 
     public static ItemStack createFilteredWaterskin(double currentDurability, double fallbackMaxDur) {
@@ -69,12 +83,13 @@ public final class WaterFilterUtils {
         return clean.withMaxDurability(maxDur).withDurability(preserved);
     }
 
-    public static List<EligibleTarget> findEligibleWaterskins(@Nullable Inventory inv) {
+    public static List<EligibleTarget> findEligibleWaterskins(@Nullable ComponentAccessor<EntityStore> accessor,
+                                                              @Nullable Ref<EntityStore> ref) {
         List<EligibleTarget> list = new ArrayList<>();
-        if (inv == null) return list;
+        if (accessor == null || ref == null || !ref.isValid()) return list;
 
         for (int sec = 0; sec < 4; sec++) {
-            ItemContainer container = getSection(inv, sec);
+            ItemContainer container = getSection(accessor, ref, sec);
             if (container == null) continue;
             short cap = container.getCapacity();
             for (short s = 0; s < cap; s++) {
@@ -98,11 +113,12 @@ public final class WaterFilterUtils {
         return list;
     }
 
-    public static int countFilters(@Nullable Inventory inv) {
-        if (inv == null) return 0;
+    public static int countFilters(@Nullable ComponentAccessor<EntityStore> accessor,
+                                   @Nullable Ref<EntityStore> ref) {
+        if (accessor == null || ref == null || !ref.isValid()) return 0;
         int total = 0;
         for (int sec = 0; sec < 4; sec++) {
-            ItemContainer container = getSection(inv, sec);
+            ItemContainer container = getSection(accessor, ref, sec);
             if (container == null) continue;
             short cap = container.getCapacity();
             for (short s = 0; s < cap; s++) {
@@ -115,18 +131,21 @@ public final class WaterFilterUtils {
         return total;
     }
 
-    public static boolean consumeOneFilter(@Nullable Inventory inv, int preferredSection, short preferredSlot) {
-        if (inv == null) return false;
+    public static boolean consumeOneFilter(@Nullable ComponentAccessor<EntityStore> accessor,
+                                           @Nullable Ref<EntityStore> ref,
+                                           int preferredSection,
+                                           short preferredSlot) {
+        if (accessor == null || ref == null || !ref.isValid()) return false;
 
         if (preferredSection >= 0) {
-            ItemContainer pref = getSection(inv, preferredSection);
+            ItemContainer pref = getSection(accessor, ref, preferredSection);
             if (decrementSlot(pref, preferredSlot)) {
                 return true;
             }
         }
 
         for (int sec = 0; sec < 4; sec++) {
-            ItemContainer container = getSection(inv, sec);
+            ItemContainer container = getSection(accessor, ref, sec);
             if (container == null) continue;
             short cap = container.getCapacity();
             for (short s = 0; s < cap; s++) {
@@ -152,24 +171,52 @@ public final class WaterFilterUtils {
         }
     }
 
-    public static int resolveSectionIndex(@Nullable Inventory inv, @Nullable ItemContainer container) {
-        if (inv == null || container == null) return -1;
-        if (container == inv.getHotbar()) return 0;
-        if (container == inv.getStorage()) return 1;
-        if (container == inv.getBackpack()) return 2;
-        if (container == inv.getUtility()) return 3;
+    public static int resolveSectionIndex(@Nullable ComponentAccessor<EntityStore> accessor,
+                                          @Nullable Ref<EntityStore> ref,
+                                          @Nullable ItemContainer container) {
+        if (accessor == null || ref == null || !ref.isValid() || container == null) return -1;
+        for (int sec = 0; sec < 4; sec++) {
+            if (getSection(accessor, ref, sec) == container) {
+                return sec;
+            }
+        }
         return -1;
     }
 
     @Nullable
-    public static ItemContainer getSection(@Nullable Inventory inv, int section) {
-        if (inv == null) return null;
+    public static ItemContainer getSection(@Nullable ComponentAccessor<EntityStore> accessor,
+                                           @Nullable Ref<EntityStore> ref,
+                                           int section) {
+        if (accessor == null || ref == null || !ref.isValid()) return null;
         switch (section) {
-            case 0: return inv.getHotbar();
-            case 1: return inv.getStorage();
-            case 2: return inv.getBackpack();
-            case 3: return inv.getUtility();
-            default: return null;
+            case 0: {
+                InventoryComponent.Hotbar comp = accessor.getComponent(ref, InventoryComponent.Hotbar.getComponentType());
+                return comp != null ? comp.getInventory() : null;
+            }
+            case 1: {
+                InventoryComponent.Storage comp = accessor.getComponent(ref, InventoryComponent.Storage.getComponentType());
+                return comp != null ? comp.getInventory() : null;
+            }
+            case 2: {
+                InventoryComponent.Backpack comp = accessor.getComponent(ref, InventoryComponent.Backpack.getComponentType());
+                return comp != null ? comp.getInventory() : null;
+            }
+            case 3: {
+                InventoryComponent.Utility comp = accessor.getComponent(ref, InventoryComponent.Utility.getComponentType());
+                return comp != null ? comp.getInventory() : null;
+            }
+            default:
+                return null;
+        }
+    }
+
+    public static void addToCombinedHotbarFirst(@Nullable ComponentAccessor<EntityStore> accessor,
+                                                @Nullable Ref<EntityStore> ref,
+                                                @Nullable ItemStack item) {
+        if (accessor == null || ref == null || !ref.isValid() || item == null || item.isEmpty()) return;
+        CombinedItemContainer combined = InventoryComponent.getCombined(accessor, ref, InventoryComponent.HOTBAR_FIRST);
+        if (combined != null) {
+            combined.addItemStack(item);
         }
     }
 }

@@ -6,7 +6,6 @@ import com.hypixel.hytale.codec.KeyedCodec;
 import com.hypixel.hytale.codec.builder.BuilderCodec;
 import com.hypixel.hytale.codec.codecs.map.MapCodec;
 
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -155,19 +154,21 @@ public class DrinksConfig {
     public Map<String, Float> getDrinkValues() { return drinkValues; }
     
     public Float getDrinkValue(String drinkId) {
-        // First try exact match
+        if (drinkId == null) return 0.0f;
+
+        // First try exact match (respect explicit 0.0f override)
         Float value = drinkValues.get(drinkId);
-        if (value != null && value > 0) {
+        if (value != null) {
             return value;
         }
-        
+
         // Then try partial match (config key is prefix of actual ID)
         for (Map.Entry<String, Float> entry : drinkValues.entrySet()) {
-            if (drinkId != null && drinkId.startsWith(entry.getKey())) {
+            if (drinkId.startsWith(entry.getKey())) {
                 return entry.getValue();
             }
         }
-        
+
         return 0.0f;
     }
     

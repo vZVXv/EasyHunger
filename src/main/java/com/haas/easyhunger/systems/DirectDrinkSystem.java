@@ -15,6 +15,7 @@ import com.hypixel.hytale.server.core.universe.world.SoundUtil;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.movement.MovementStatesComponent;
+import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageModule;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
@@ -24,26 +25,27 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class DirectDrinkSystem extends EntityTickingSystem<EntityStore> {
 
     public static final float DIRECT_DRINK_DISTANCE = 4.5f;
-    public static final float DIRECT_DRINK_RESTORE = 6.0f;
     public static final long DIRECT_DRINK_COOLDOWN_MS = 1200L;
 
-    private final Map<PlayerRef, Float> checkTimers = new WeakHashMap<>();
-    private static final Map<PlayerRef, Long> drinkCooldowns = new ConcurrentHashMap<>();
-    private static final Map<PlayerRef, String> lastInputDebug = new ConcurrentHashMap<>();
+    private final Map<PlayerRef, Float> checkTimers = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<PlayerRef, Long> drinkCooldowns = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<PlayerRef, String> lastInputDebug = Collections.synchronizedMap(new WeakHashMap<>());
 
     public static void recordLastInput(PlayerRef playerRef, String info) {
         if (playerRef != null && info != null) lastInputDebug.put(playerRef, info);
     }
 
     public static String getLastInputDebug(PlayerRef playerRef) {
-        return lastInputDebug.getOrDefault(playerRef, "none");
+        if (playerRef == null) return "none";
+        String val = lastInputDebug.get(playerRef);
+        return val != null ? val : "none";
     }
 
     private DirectDrinkSystem() {}
@@ -100,7 +102,8 @@ public class DirectDrinkSystem extends EntityTickingSystem<EntityStore> {
         boolean crouching = states != null && (states.crouching || states.forcedCrouching);
         boolean swimming = states != null && states.swimming;
 
-        if (!crouching || swimming || !isHandEmpty(player)) {
+        Ref<EntityStore> ref = archetypeChunk.getReferenceTo(index);
+        if (!crouching || swimming || !isHandEmpty(commandBuffer, ref)) {
             EasyWaterHud.updatePlayerDrinkPrompt(playerRef, false, "", 0);
             return;
         }
@@ -110,8 +113,6 @@ public class DirectDrinkSystem extends EntityTickingSystem<EntityStore> {
             EasyWaterHud.updatePlayerDrinkPrompt(playerRef, false, "", 0);
             return;
         }
-
-        Ref<EntityStore> ref = archetypeChunk.getReferenceTo(index);
         WaterPurityUtils.WaterHit hit = WaterPurityUtils.findLookedAtWater(world, ref, commandBuffer, DIRECT_DRINK_DISTANCE);
         if (hit == null) {
             EasyWaterHud.updatePlayerDrinkPrompt(playerRef, false, "", 0);
@@ -120,13 +121,12 @@ public class DirectDrinkSystem extends EntityTickingSystem<EntityStore> {
 
         boolean purityOn = cfg.isWaterPurityEnabled();
         String prompt = WaterPurityUtils.formatPromptText(playerRef.getLanguage(), hit.type, purityOn);
-        int danger = purityOn ? hit.type.dangerLevel : 0;
+        int danger = purityOn ? hit.type.getEffectiveDangerLevel() : 0;
         EasyWaterHud.updatePlayerDrinkPrompt(playerRef, true, prompt, danger);
     }
 
-    public static boolean isHandEmpty(Player player) {
-        if (player.getInventory() == null) return true;
-        ItemStack inHand = player.getInventory().getItemInHand();
+    public static boolean isHandEmpty(ComponentAccessor<EntityStore> accessor, Ref<EntityStore> ref) {
+        ItemStack inHand = InventoryComponent.getItemInHand(accessor, ref);
         return inHand == null || inHand.isEmpty();
     }
 
@@ -140,7 +140,8 @@ public class DirectDrinkSystem extends EntityTickingSystem<EntityStore> {
         EasyHungerConfig cfg = EasyHunger.get().getConfig();
         if (!cfg.isThirstEnabled() || !cfg.isDirectDrinkEnabled()) return;
         if (player.getGameMode() != GameMode.Adventure) return;
-        if (!isHandEmpty(player)) return;
+        if (store.getComponent(ref, DeathComponent.getComponentType()) != null) return;
+        if (!isHandEmpty(store, ref)) return;
 
         MovementStatesComponent movComp = store.getComponent(ref, MovementStatesComponent.getComponentType());
         MovementStates states = movComp != null ? movComp.getMovementStates() : null;
@@ -174,6 +175,6 @@ public class DirectDrinkSystem extends EntityTickingSystem<EntityStore> {
         } catch (Exception e) {
             EasyHunger.logInfo("DIRECT DRINK SOUND ERROR: " + e.getMessage());
         }
-        WaterPurityUtils.consumeWater(ref, store, playerRef, thirst, DIRECT_DRINK_RESTORE, hit.type);
+        WaterPurityUtils.consumeWater(ref, store, playerRef, thirst, cfg.getDirectDrinkRestore(), hit.type);
     }
 }

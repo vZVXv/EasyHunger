@@ -7,17 +7,18 @@ import com.hypixel.hytale.server.core.ui.Value;
 import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.haas.easyhunger.EasyHunger;
-import com.haas.easyhunger.compat.hud.HudManager;
-import com.haas.easyhunger.components.HungerComponent;
 import com.haas.easyhunger.config.EasyHungerConfig;
 import com.haas.easyhunger.config.HudPosition;
 import org.checkerframework.checker.nullness.compatqual.NonNullDecl;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.WeakHashMap;
 
-
 public class EasyHungerHud extends CustomUIHud {
-    static private final WeakHashMap<PlayerRef, EasyHungerHud> hudMap = new WeakHashMap<>();
+    static private final Map<PlayerRef, EasyHungerHud> hudMap = Collections.synchronizedMap(new WeakHashMap<>());
     static public final String hudIdentifier = "com.haas.easyhunger.hud.hunger";
     private GameMode gameMode;
     private float hungerLevel;
@@ -62,8 +63,6 @@ public class EasyHungerHud extends CustomUIHud {
         int ContainerMargin = 6;
         int InventoryClosedContainerMargin = BottomMargin + ContainerMargin;
         
-        int calculatedBottomOffset = InventoryClosedContainerMargin + HotbarHeight + 6;
-
         Anchor anchor = new Anchor();
         
         switch (hudPosition) {
@@ -82,8 +81,8 @@ public class EasyHungerHud extends CustomUIHud {
 
     protected void updateHungerLevel(UICommandBuilder uiCommandBuilder, float hungerLevel) {
         this.hungerLevel = hungerLevel;
-        float max = EasyHunger.get().getConfig().getMaxHunger();
-        float barValue = hungerLevel / max;
+        float max = Math.max(1.0f, EasyHunger.get().getConfig().getMaxHunger());
+        float barValue = Math.max(0.0f, Math.min(1.0f, hungerLevel / max));
         uiCommandBuilder.set("#EasyHungerHungerBar.Value", barValue);
         uiCommandBuilder.set("#EasyHungerCreativeHungerBar.Value", barValue);
         uiCommandBuilder.set("#EasyHungerProgressBarEffect.Value", barValue);
@@ -102,9 +101,9 @@ public class EasyHungerHud extends CustomUIHud {
             return;
         }
         
-        float max = EasyHunger.get().getConfig().getMaxHunger();
+        float max = Math.max(1.0f, EasyHunger.get().getConfig().getMaxHunger());
         float expectedLevel = Math.min(this.hungerLevel + hungerRestoration, max);
-        float previewBarValue = expectedLevel / max;
+        float previewBarValue = Math.max(0.0f, Math.min(1.0f, expectedLevel / max));
         
         uiCommandBuilder.set("#EasyHungerPreviewBar.Value", previewBarValue);
     }
@@ -162,5 +161,31 @@ public class EasyHungerHud extends CustomUIHud {
         UICommandBuilder uiCommandBuilder = new UICommandBuilder();
         hud.updateVisibility(uiCommandBuilder, visible);
         hud.update(false, uiCommandBuilder);
+    }
+
+    private static List<EasyHungerHud> snapshotHuds() {
+        synchronized (hudMap) {
+            return new ArrayList<>(hudMap.values());
+        }
+    }
+
+    static public void updateAllHudPositions(HudPosition position) {
+        for (EasyHungerHud hud : snapshotHuds()) {
+            if (hud == null) continue;
+            UICommandBuilder cmd = new UICommandBuilder();
+            hud.updateHudPosition(cmd, position);
+            hud.update(false, cmd);
+        }
+        EasyCombinedHud.updateAllHudPositions(position);
+    }
+
+    static public void refreshAllBars() {
+        for (EasyHungerHud hud : snapshotHuds()) {
+            if (hud == null) continue;
+            UICommandBuilder cmd = new UICommandBuilder();
+            hud.updateHungerLevel(cmd, hud.hungerLevel);
+            hud.update(false, cmd);
+        }
+        EasyCombinedHud.refreshAllHungerBars();
     }
 }

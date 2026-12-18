@@ -11,13 +11,14 @@ import com.hypixel.hytale.server.core.command.system.basecommands.CommandBase;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import com.haas.easyhunger.EasyHunger;
 import com.haas.easyhunger.components.ThirstComponent;
 import com.haas.easyhunger.ui.EasyWaterHud;
 import org.checkerframework.checker.nullness.compatqual.NonNullDecl;
 
 public class SetThirstCommand extends AbstractPlayerCommand {
     public static final String requiredPermission = "easyhunger.thirst.set.self";
-    private final RequiredArg<Float> thirstLevel = this.withRequiredArg("thirstLevel", "A value between 0 and 100", ArgTypes.FLOAT);
+    private final RequiredArg<Float> thirstLevel = this.withRequiredArg("thirstLevel", "A value between 0 and MaxThirst", ArgTypes.FLOAT);
 
     public SetThirstCommand() {
         super("wset", "Set own thirst/water level", false);
@@ -25,7 +26,7 @@ public class SetThirstCommand extends AbstractPlayerCommand {
         this.addUsageVariant(new SetThirstOtherCommand());
     }
 
-    private static void setThirstLevel (
+    private static void setThirstLevel(
         @NonNullDecl CommandContext context,
         @NonNullDecl Store<EntityStore> store,
         @NonNullDecl Ref<EntityStore> ref,
@@ -38,13 +39,15 @@ public class SetThirstCommand extends AbstractPlayerCommand {
             return;
         }
 
-        if (newThirstLevel < 0 || newThirstLevel > 100) {
-            context.sendMessage(Message.raw("Thirst level must be between 0 and 100."));
+        int maxThirst = EasyHunger.get().getConfig().getMaxThirst();
+        if (Float.isNaN(newThirstLevel) || newThirstLevel < 0 || newThirstLevel > maxThirst) {
+            context.sendMessage(Message.raw("Thirst level must be between 0 and " + maxThirst + "."));
             return;
         }
         thirstComponent.setThirstLevel(newThirstLevel);
-        context.sendMessage(Message.raw("Thirst level has been set to " + newThirstLevel + " for player " + targetPlayerRef.getUsername() + "."));
-        EasyWaterHud.updatePlayerThirstLevel(targetPlayerRef, newThirstLevel);
+        float applied = thirstComponent.getThirstLevel();
+        context.sendMessage(Message.raw("Thirst level has been set to " + applied + " for player " + targetPlayerRef.getUsername() + "."));
+        EasyWaterHud.updatePlayerThirstLevel(targetPlayerRef, applied);
     }
 
     @Override
@@ -62,7 +65,7 @@ public class SetThirstCommand extends AbstractPlayerCommand {
     private static class SetThirstOtherCommand extends CommandBase {
         public static final String requiredPermission = "easyhunger.thirst.set.other";
         private final RequiredArg<PlayerRef> playerArg = this.withRequiredArg("player", "The target player", ArgTypes.PLAYER_REF);
-        private final RequiredArg<Float> thirstLevel = this.withRequiredArg("thirstLevel", "A value between 0 and 100", ArgTypes.FLOAT);
+        private final RequiredArg<Float> thirstLevel = this.withRequiredArg("thirstLevel", "A value between 0 and MaxThirst", ArgTypes.FLOAT);
 
         public SetThirstOtherCommand() {
             super("Set another player's thirst level");
